@@ -1,0 +1,2165 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>小眠 · 婴儿睡眠安抚舱</title>
+  <style>
+    :root {
+      --bg-deep: #090e1d;
+      --bg-mid: #111930;
+      --card: rgba(24, 34, 62, 0.72);
+      --card-hover: rgba(32, 45, 80, 0.86);
+      --card-border: rgba(165, 180, 252, 0.14);
+      --card-active-border: rgba(244, 201, 131, 0.55);
+      --text-main: #f3f5fc;
+      --text-sub: #a8b3d1;
+      --text-muted: #7684aa;
+      --accent: #f4c983;
+      --accent-soft: rgba(244, 201, 131, 0.16);
+      --accent-glow: rgba(244, 201, 131, 0.32);
+      --indigo: #94a3f8;
+      --indigo-soft: rgba(148, 163, 248, 0.16);
+      --mint: #86d9b8;
+      --warn: #f6a67e;
+      --radius-lg: 22px;
+      --radius-md: 16px;
+      --radius-sm: 12px;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100%;
+      background: radial-gradient(circle at 20% 10%, #192447 0%, #0d1428 48%, #070b17 100%);
+      color: var(--text-main);
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Inter", system-ui, sans-serif;
+      line-height: 1.5;
+      overflow-x: hidden;
+    }
+
+    /* Subtle starry background */
+    .stars-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 0;
+      background-image:
+        radial-gradient(1.5px 1.5px at 12% 18%, rgba(255, 245, 220, 0.65), transparent),
+        radial-gradient(1px 1px at 28% 8%, rgba(255, 255, 255, 0.45), transparent),
+        radial-gradient(2px 2px at 46% 24%, rgba(244, 201, 131, 0.45), transparent),
+        radial-gradient(1.5px 1.5px at 68% 14%, rgba(255, 255, 255, 0.55), transparent),
+        radial-gradient(1px 1px at 84% 28%, rgba(165, 180, 252, 0.55), transparent),
+        radial-gradient(1.5px 1.5px at 91% 10%, rgba(244, 201, 131, 0.5), transparent),
+        radial-gradient(1px 1px at 16% 62%, rgba(255, 255, 255, 0.3), transparent),
+        radial-gradient(1.5px 1.5px at 78% 72%, rgba(244, 201, 131, 0.3), transparent);
+      opacity: 0.7;
+    }
+
+    .app-shell {
+      position: relative;
+      z-index: 1;
+      max-width: 980px;
+      margin: 0 auto;
+      padding: 20px 16px 48px;
+    }
+
+    /* Header */
+    .top-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 18px;
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-icon {
+      width: 42px;
+      height: 42px;
+      border-radius: 14px;
+      background: linear-gradient(135deg, rgba(244, 201, 131, 0.25), rgba(148, 163, 248, 0.2));
+      border: 1px solid rgba(244, 201, 131, 0.35);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 20px;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25);
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-size: 19px;
+      font-weight: 700;
+      letter-spacing: 0.3px;
+      color: #fff8eb;
+    }
+
+    .brand p {
+      margin: 1px 0 0;
+      font-size: 12px;
+      color: var(--text-sub);
+    }
+
+    .top-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .pill-btn {
+      appearance: none;
+      border: 1px solid var(--card-border);
+      background: rgba(25, 36, 66, 0.8);
+      color: var(--text-main);
+      padding: 8px 14px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.2s ease;
+    }
+
+    .pill-btn:hover {
+      background: rgba(38, 52, 92, 0.92);
+      border-color: rgba(244, 201, 131, 0.35);
+    }
+
+    .pill-btn.warm {
+      background: rgba(244, 201, 131, 0.14);
+      border-color: rgba(244, 201, 131, 0.38);
+      color: var(--accent);
+    }
+
+    /* Main Grid */
+    .main-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 16px;
+    }
+
+    @media (min-width: 820px) {
+      .main-grid {
+        grid-template-columns: 340px 1fr;
+        align-items: start;
+      }
+    }
+
+    .card {
+      background: var(--card);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid var(--card-border);
+      border-radius: var(--radius-lg);
+      padding: 18px;
+      box-shadow: 0 12px 34px rgba(3, 6, 16, 0.38);
+    }
+
+    .section-title {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin: 0 0 12px;
+      font-size: 14px;
+      font-weight: 600;
+      color: #e4eafc;
+      letter-spacing: 0.2px;
+    }
+
+    .section-title span.sub {
+      font-size: 12px;
+      font-weight: 400;
+      color: var(--text-muted);
+    }
+
+    /* Player Hero Panel */
+    .hero-card {
+      text-align: center;
+      padding: 22px 18px 20px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .moon-stage {
+      position: relative;
+      width: 176px;
+      height: 176px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin: 4px 0 14px;
+    }
+
+    .moon-ring {
+      position: absolute;
+      inset: 8px;
+      border-radius: 50%;
+      border: 1.5px solid rgba(244, 201, 131, 0.24);
+      transition: transform 0.6s ease, opacity 0.6s ease;
+    }
+
+    .moon-ring.outer {
+      inset: -4px;
+      border-color: rgba(148, 163, 248, 0.16);
+    }
+
+    .is-playing .moon-ring {
+      animation: breatheRing 5.5s ease-in-out infinite;
+    }
+
+    .is-playing .moon-ring.outer {
+      animation: breatheRingOuter 5.5s ease-in-out infinite;
+    }
+
+    @keyframes breatheRing {
+      0%, 100% { transform: scale(0.96); opacity: 0.45; }
+      50% { transform: scale(1.07); opacity: 0.95; }
+    }
+
+    @keyframes breatheRingOuter {
+      0%, 100% { transform: scale(0.98); opacity: 0.2; }
+      50% { transform: scale(1.13); opacity: 0.65; }
+    }
+
+    .wave-canvas {
+      position: absolute;
+      inset: 0;
+      width: 176px;
+      height: 176px;
+      pointer-events: none;
+    }
+
+    .play-orb {
+      position: relative;
+      z-index: 2;
+      width: 112px;
+      height: 112px;
+      border-radius: 50%;
+      border: 1.5px solid rgba(244, 201, 131, 0.5);
+      background: radial-gradient(circle at 32% 28%, #ffe7b8 0%, #f0bb6c 48%, #c98a3b 100%);
+      color: #171a29;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      box-shadow: 0 0 36px rgba(244, 201, 131, 0.26), inset 0 2px 6px rgba(255, 255, 255, 0.5);
+      transition: transform 0.2s ease, box-shadow 0.3s ease;
+    }
+
+    .play-orb:hover {
+      transform: scale(1.03);
+      box-shadow: 0 0 46px rgba(244, 201, 131, 0.4);
+    }
+
+    .play-orb:active {
+      transform: scale(0.97);
+    }
+
+    .play-orb .orb-icon {
+      font-size: 28px;
+      line-height: 1;
+      margin-left: 2px;
+    }
+
+    .is-playing .play-orb .orb-icon {
+      margin-left: 0;
+    }
+
+    .play-orb .orb-label {
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+    }
+
+    .status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      background: rgba(148, 163, 248, 0.14);
+      color: #c8d2ff;
+      margin-bottom: 6px;
+    }
+
+    .status-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--text-muted);
+    }
+
+    .is-playing .status-dot {
+      background: var(--mint);
+      box-shadow: 0 0 8px var(--mint);
+    }
+
+    .countdown-display {
+      font-size: 32px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: 1px;
+      color: #fff9ee;
+      margin: 2px 0;
+    }
+
+    .countdown-sub {
+      font-size: 12px;
+      color: var(--text-sub);
+      min-height: 18px;
+      margin-bottom: 12px;
+    }
+
+    .timer-progress-wrap {
+      width: 100%;
+      height: 6px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.08);
+      overflow: hidden;
+      margin-bottom: 14px;
+    }
+
+    .timer-progress-bar {
+      height: 100%;
+      width: 100%;
+      background: linear-gradient(90deg, var(--indigo), var(--accent));
+      border-radius: 999px;
+      transition: width 0.4s linear;
+    }
+
+    /* Master Volume */
+    .master-vol-box {
+      width: 100%;
+      background: rgba(12, 18, 36, 0.52);
+      border: 1px solid rgba(165, 180, 252, 0.12);
+      border-radius: var(--radius-md);
+      padding: 12px 14px;
+      text-align: left;
+    }
+
+    .vol-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 13px;
+      margin-bottom: 8px;
+    }
+
+    .vol-val {
+      font-variant-numeric: tabular-nums;
+      color: var(--accent);
+      font-weight: 600;
+    }
+
+    .safety-note {
+      margin-top: 8px;
+      font-size: 11.5px;
+      color: var(--text-sub);
+      display: flex;
+      align-items: flex-start;
+      gap: 6px;
+      line-height: 1.45;
+    }
+
+    .safety-note.warn {
+      color: var(--warn);
+    }
+
+    /* Range Sliders */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 6px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.14);
+      outline: none;
+      cursor: pointer;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: var(--accent);
+      border: 2px solid #1a2340;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
+      cursor: pointer;
+      transition: transform 0.15s ease;
+    }
+
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.12);
+    }
+
+    input[type="range"]::-moz-range-thumb {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: var(--accent);
+      border: 2px solid #1a2340;
+      cursor: pointer;
+    }
+
+    /* Timer controls card */
+    .timer-section {
+      margin-top: 16px;
+      width: 100%;
+      text-align: left;
+    }
+
+    .chip-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .chip-btn {
+      appearance: none;
+      border: 1px solid var(--card-border);
+      background: rgba(15, 22, 42, 0.62);
+      color: var(--text-sub);
+      padding: 8px 6px;
+      border-radius: var(--radius-sm);
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.18s ease;
+    }
+
+    .chip-btn:hover {
+      border-color: rgba(244, 201, 131, 0.35);
+      color: var(--text-main);
+    }
+
+    .chip-btn.active {
+      background: var(--accent-soft);
+      border-color: var(--card-active-border);
+      color: var(--accent);
+      font-weight: 600;
+    }
+
+    .custom-timer-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .custom-input {
+      width: 82px;
+      background: rgba(10, 15, 30, 0.72);
+      border: 1px solid var(--card-border);
+      border-radius: 10px;
+      color: var(--text-main);
+      padding: 7px 10px;
+      font-size: 13px;
+      text-align: center;
+      outline: none;
+    }
+
+    .custom-input:focus {
+      border-color: var(--accent);
+    }
+
+    .mini-btn {
+      appearance: none;
+      border: 1px solid var(--card-border);
+      background: rgba(34, 48, 86, 0.75);
+      color: var(--text-main);
+      padding: 7px 11px;
+      border-radius: 10px;
+      font-size: 12.5px;
+      cursor: pointer;
+      transition: all 0.18s ease;
+    }
+
+    .mini-btn:hover {
+      border-color: rgba(244, 201, 131, 0.45);
+      color: var(--accent);
+    }
+
+    .fade-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding-top: 10px;
+      border-top: 1px solid rgba(255, 255, 255, 0.07);
+      font-size: 12.5px;
+      color: var(--text-sub);
+    }
+
+    .fade-select {
+      background: rgba(10, 15, 30, 0.78);
+      border: 1px solid var(--card-border);
+      color: var(--text-main);
+      border-radius: 9px;
+      padding: 5px 10px;
+      font-size: 12.5px;
+      outline: none;
+      cursor: pointer;
+    }
+
+    /* Right column stack */
+    .right-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    /* Age Selector */
+    .age-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+    }
+
+    @media (min-width: 600px) {
+      .age-grid {
+        grid-template-columns: repeat(4, 1fr);
+      }
+    }
+
+    .age-card {
+      appearance: none;
+      text-align: left;
+      background: rgba(15, 22, 43, 0.66);
+      border: 1px solid var(--card-border);
+      border-radius: var(--radius-md);
+      padding: 12px 12px 11px;
+      color: var(--text-main);
+      cursor: pointer;
+      transition: all 0.2s ease;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .age-card:hover {
+      background: var(--card-hover);
+      transform: translateY(-1px);
+    }
+
+    .age-card.active {
+      background: linear-gradient(155deg, rgba(244, 201, 131, 0.16), rgba(34, 47, 84, 0.85));
+      border-color: var(--card-active-border);
+      box-shadow: 0 6px 20px rgba(244, 201, 131, 0.12);
+    }
+
+    .age-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 18px;
+    }
+
+    .age-range {
+      font-size: 14px;
+      font-weight: 700;
+      color: #fff6e6;
+    }
+
+    .age-tag {
+      font-size: 11.5px;
+      color: var(--accent);
+      font-weight: 500;
+    }
+
+    .age-desc {
+      font-size: 11.5px;
+      color: var(--text-sub);
+      line-height: 1.38;
+    }
+
+    .age-tip-banner {
+      margin-top: 12px;
+      padding: 10px 13px;
+      border-radius: var(--radius-sm);
+      background: rgba(148, 163, 248, 0.1);
+      border: 1px solid rgba(148, 163, 248, 0.2);
+      font-size: 12.5px;
+      color: #d6deff;
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      line-height: 1.5;
+    }
+
+    /* Mixer Tracks */
+    .tracks-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 10px;
+    }
+
+    @media (min-width: 560px) {
+      .tracks-grid {
+        grid-template-columns: repeat(2, 1fr);
+      }
+    }
+
+    .track-card {
+      background: rgba(14, 21, 41, 0.65);
+      border: 1px solid var(--card-border);
+      border-radius: var(--radius-md);
+      padding: 12px 13px;
+      transition: all 0.2s ease;
+    }
+
+    .track-card.enabled {
+      background: linear-gradient(155deg, rgba(35, 49, 88, 0.84), rgba(20, 29, 54, 0.9));
+      border-color: rgba(244, 201, 131, 0.42);
+    }
+
+    .track-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .track-info {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .track-emoji {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.06);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 17px;
+      flex-shrink: 0;
+    }
+
+    .track-card.enabled .track-emoji {
+      background: var(--accent-soft);
+    }
+
+    .track-name {
+      font-size: 13.5px;
+      font-weight: 600;
+      color: var(--text-main);
+    }
+
+    .track-meta {
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .toggle-switch {
+      position: relative;
+      width: 42px;
+      height: 24px;
+      border-radius: 999px;
+      border: none;
+      background: rgba(255, 255, 255, 0.14);
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: background 0.2s ease;
+    }
+
+    .toggle-switch::after {
+      content: "";
+      position: absolute;
+      top: 3px;
+      left: 3px;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #dce3f8;
+      transition: transform 0.2s ease, background 0.2s ease;
+    }
+
+    .toggle-switch.on {
+      background: var(--accent);
+    }
+
+    .toggle-switch.on::after {
+      transform: translateX(18px);
+      background: #171c2e;
+    }
+
+    .track-slider-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .track-vol-pct {
+      font-size: 11.5px;
+      width: 34px;
+      text-align: right;
+      color: var(--text-sub);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Saved Presets */
+    .saved-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .save-input-group {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .text-input {
+      flex: 1;
+      min-width: 140px;
+      background: rgba(10, 15, 30, 0.72);
+      border: 1px solid var(--card-border);
+      border-radius: 10px;
+      color: var(--text-main);
+      padding: 8px 12px;
+      font-size: 13px;
+      outline: none;
+    }
+
+    .text-input:focus {
+      border-color: var(--accent);
+    }
+
+    .saved-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(15, 22, 43, 0.75);
+      border: 1px solid var(--card-border);
+      border-radius: 999px;
+      padding: 6px 10px 6px 13px;
+      font-size: 12.5px;
+      color: var(--text-main);
+    }
+
+    .saved-chip button {
+      background: none;
+      border: none;
+      color: inherit;
+      cursor: pointer;
+      padding: 0;
+      font-size: 12.5px;
+    }
+
+    .saved-chip .del-x {
+      color: var(--text-muted);
+      font-size: 14px;
+      padding: 0 2px;
+    }
+
+    .saved-chip .del-x:hover {
+      color: var(--warn);
+    }
+
+    /* Night Light & Lock Screen Overlay */
+    .nightlight-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 999;
+      background: #050304;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      padding: 36px 24px 44px;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    .nightlight-overlay.open {
+      display: flex;
+    }
+
+    .nightlight-glow {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background: radial-gradient(circle at 50% 44%, rgba(255, 160, 74, 0.42) 0%, rgba(160, 68, 24, 0.14) 45%, rgba(5, 3, 4, 0.96) 80%);
+      transition: opacity 0.25s ease;
+    }
+
+    .nightlight-overlay.breathing .nightlight-glow {
+      animation: nightBreathe 6s ease-in-out infinite;
+    }
+
+    @keyframes nightBreathe {
+      0%, 100% { transform: scale(0.96); filter: brightness(0.85); }
+      50% { transform: scale(1.06); filter: brightness(1.12); }
+    }
+
+    .nl-content {
+      position: relative;
+      z-index: 2;
+      text-align: center;
+      width: 100%;
+      max-width: 360px;
+    }
+
+    .nl-time {
+      font-size: 46px;
+      font-weight: 700;
+      color: rgba(255, 202, 138, 0.85);
+      font-variant-numeric: tabular-nums;
+      letter-spacing: 2px;
+      margin: 8px 0;
+    }
+
+    .nl-sub {
+      font-size: 13px;
+      color: rgba(255, 198, 138, 0.56);
+    }
+
+    .nl-controls {
+      position: relative;
+      z-index: 2;
+      width: 100%;
+      max-width: 340px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      align-items: center;
+    }
+
+    .nl-slider-box {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      color: rgba(255, 198, 138, 0.72);
+      font-size: 12.5px;
+    }
+
+    .unlock-btn {
+      position: relative;
+      overflow: hidden;
+      width: 220px;
+      padding: 13px 18px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 190, 120, 0.35);
+      background: rgba(40, 22, 12, 0.65);
+      color: rgba(255, 212, 160, 0.88);
+      font-size: 13.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .unlock-fill {
+      position: absolute;
+      left: 0;
+      top: 0;
+      bottom: 0;
+      width: 0%;
+      background: rgba(255, 180, 96, 0.32);
+      pointer-events: none;
+    }
+
+    .unlock-text {
+      position: relative;
+      z-index: 2;
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      bottom: 22px;
+      left: 50%;
+      transform: translateX(-50%) translateY(16px);
+      background: rgba(22, 32, 60, 0.96);
+      border: 1px solid rgba(244, 201, 131, 0.42);
+      color: #fff6e6;
+      padding: 10px 18px;
+      border-radius: 999px;
+      font-size: 13px;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.25s ease;
+      z-index: 1200;
+      white-space: nowrap;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+  </style>
+</head>
+<body>
+  <div class="stars-layer" aria-hidden="true"></div>
+
+  <div class="app-shell" id="appRoot">
+    <!-- Header -->
+    <header class="top-bar">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">🌙</div>
+        <div>
+          <h1>小眠 · 婴儿睡眠安抚舱</h1>
+          <p>分龄助眠声景 · 柔顺淡出定时 · 纯离线音频合成</p>
+        </div>
+      </div>
+      <div class="top-actions">
+        <button type="button" class="pill-btn warm" id="openNightLightBtn">🕯️ 夜灯防误触</button>
+        <button type="button" class="pill-btn" id="resetDefaultBtn">↺ 重置当前年龄段</button>
+      </div>
+    </header>
+
+    <main class="main-grid">
+      <!-- Left Column: Player + Timer -->
+      <section class="card hero-card" aria-label="播放器与定时器">
+        <div class="status-badge">
+          <span class="status-dot"></span>
+          <span id="playStatusText">准备就绪 · 点击月亮开始安抚</span>
+        </div>
+
+        <div class="moon-stage">
+          <div class="moon-ring outer"></div>
+          <div class="moon-ring"></div>
+          <canvas class="wave-canvas" id="waveCanvas" width="352" height="352"></canvas>
+          <button type="button" class="play-orb" id="playToggleBtn" aria-label="播放或暂停">
+            <span class="orb-icon" id="playIcon">▶</span>
+            <span class="orb-label" id="playLabel">开始助眠</span>
+          </button>
+        </div>
+
+        <div class="countdown-display" id="countdownDisplay">45:00</div>
+        <div class="countdown-sub" id="countdownSub">结束后前 60 秒自动渐弱静音</div>
+
+        <div class="timer-progress-wrap" aria-hidden="true">
+          <div class="timer-progress-bar" id="timerProgressBar"></div>
+        </div>
+
+        <!-- Master Volume -->
+        <div class="master-vol-box">
+          <div class="vol-row">
+            <span>🔊 主音量（柔音保护）</span>
+            <span class="vol-val" id="masterVolText">55%</span>
+          </div>
+          <input type="range" id="masterVolSlider" min="0" max="100" value="55" aria-label="主音量" />
+          <div class="safety-note" id="volumeSafetyNote">
+            <span>🛡️</span>
+            <span>安全音量区间：建议将播放设备放在距离婴儿床 1–2 米处，音量温和如轻声细语。</span>
+          </div>
+        </div>
+
+        <!-- Timer Controls -->
+        <div class="timer-section">
+          <div class="section-title">
+            <span>⏱️ 自动停止定时</span>
+            <button type="button" class="mini-btn" id="extendTimerBtn">+10 分钟</button>
+          </div>
+
+          <div class="chip-grid" id="timerChipGrid">
+            <button type="button" class="chip-btn" data-min="15">15 分钟</button>
+            <button type="button" class="chip-btn" data-min="30">30 分钟</button>
+            <button type="button" class="chip-btn active" data-min="45">45 分钟</button>
+            <button type="button" class="chip-btn" data-min="60">60 分钟</button>
+            <button type="button" class="chip-btn" data-min="90">90 分钟</button>
+            <button type="button" class="chip-btn" data-min="0">持续播放</button>
+          </div>
+
+          <div class="custom-timer-row">
+            <label for="customMinInput" style="font-size:12.5px;color:var(--text-sub);">自定义：</label>
+            <input type="number" id="customMinInput" class="custom-input" min="1" max="240" placeholder="分钟" />
+            <button type="button" class="mini-btn" id="applyCustomTimerBtn">应用定时</button>
+          </div>
+
+          <div class="fade-row">
+            <label for="fadeSelect">停止前渐弱淡出（防惊醒）</label>
+            <select id="fadeSelect" class="fade-select">
+              <option value="15">最后 15 秒</option>
+              <option value="30">最后 30 秒</option>
+              <option value="60" selected>最后 60 秒</option>
+              <option value="120">最后 120 秒</option>
+            </select>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right Column: Age Presets + Mixer + Saved Mixes -->
+      <div class="right-stack">
+        <!-- Age Presets -->
+        <section class="card" aria-label="分年龄段助眠方案">
+          <div class="section-title">
+            <span>👶 选择宝宝年龄段</span>
+            <span class="sub">自动匹配适龄声景与定时</span>
+          </div>
+          <div class="age-grid" id="ageGrid"></div>
+          <div class="age-tip-banner" id="ageTipBanner"></div>
+        </section>
+
+        <!-- Multi-Track Mixer -->
+        <section class="card" aria-label="多音轨自由混音台">
+          <div class="section-title">
+            <span>🎵 助眠音轨混音台</span>
+            <span class="sub" id="activeTrackCount">已开启 3 个音轨</span>
+          </div>
+          <div class="tracks-grid" id="tracksGrid"></div>
+        </section>
+
+        <!-- Saved Custom Mixes -->
+        <section class="card" aria-label="自定义哄睡收藏">
+          <div class="section-title">
+            <span>⭐ 我的哄睡方案</span>
+            <span class="sub">保存当前混音与定时</span>
+          </div>
+          <div class="save-input-group">
+            <input type="text" id="presetNameInput" class="text-input" maxlength="24" placeholder="给当前组合起个名字（如：午睡雨声）" />
+            <button type="button" class="mini-btn" id="savePresetBtn">保存方案</button>
+          </div>
+          <div class="saved-row" id="savedPresetsRow"></div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <!-- Night Light & Lock Screen Overlay -->
+  <div class="nightlight-overlay" id="nightLightOverlay" aria-hidden="true">
+    <div class="nightlight-glow" id="nightLightGlow"></div>
+    <div class="nl-content">
+      <div class="nl-sub" id="nlStatusLabel">夜间护眼小夜灯 · 防误触已开启</div>
+      <div class="nl-time" id="nlTimeDisplay">45:00</div>
+      <div class="nl-sub" id="nlAgeLabel">0–3个月 · 新生儿安抚模式</div>
+    </div>
+
+    <div class="nl-controls">
+      <div class="nl-slider-box">
+        <span>暗</span>
+        <input type="range" id="nlBrightnessSlider" min="15" max="100" value="45" aria-label="夜灯亮度" />
+        <span>暖亮</span>
+      </div>
+      <button type="button" class="pill-btn warm" id="nlBreatheToggleBtn">呼吸微光：开启</button>
+      <button type="button" class="unlock-btn" id="unlockHoldBtn">
+        <div class="unlock-fill" id="unlockFill"></div>
+        <span class="unlock-text">长按 1 秒退出夜灯锁屏</span>
+      </button>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      /* ======================== Data Definitions ======================== */
+      const AGE_PRESETS = [
+        {
+          id: '0-3m',
+          range: '0–3 个月',
+          icon: '🍼',
+          tag: '新生儿期',
+          desc: '子宫心跳 + 低频布朗噪音',
+          defaultMinutes: 45,
+          tip: '0–3 个月新生儿刚离开子宫，偏爱低沉、单调、连续的节律声（心跳、低频白噪音、轻柔嘘嘘声），能有效缓解肠胀气哭闹与惊跳反射。',
+          mix: { womb: 0.68, brown: 0.52, shush: 0.34 }
+        },
+        {
+          id: '3-6m',
+          range: '3–6 个月',
+          icon: '☁️',
+          tag: '规律建立期',
+          desc: '粉红噪音 + 温柔夜雨',
+          defaultMinutes: 45,
+          tip: '3–6 个月宝宝对外界声音更敏感，粉红噪音搭配稳定雨声可形成柔和的“声音屏障”，掩蔽关门、脚步等突发声响，延长接觉时间。',
+          mix: { pink: 0.50, rain: 0.58, ocean: 0.25 }
+        },
+        {
+          id: '6-12m',
+          range: '6–12 个月',
+          icon: '🎠',
+          tag: '睡前仪式期',
+          desc: '八音盒摇篮曲 + 轻柔海浪',
+          defaultMinutes: 30,
+          tip: '6–12 个月适合建立固定睡前程序：缓慢轻柔的八音盒旋律配合微微海浪底噪，帮助宝宝识别“准备睡觉”的信号。',
+          mix: { musicbox: 0.62, ocean: 0.36, pink: 0.20 }
+        },
+        {
+          id: '1-3y',
+          range: '1–3 岁',
+          icon: '🧸',
+          tag: '幼儿安眠期',
+          desc: '柔音摇篮曲 + 夜雨微风',
+          defaultMinutes: 30,
+          tip: '1–3 岁幼儿想象力活跃，舒缓的经典摇篮曲搭配轻柔雨声能平复白天兴奋情绪，配合 30 分钟定时与渐弱淡出更容易自主入睡。',
+          mix: { lullaby: 0.66, rain: 0.34 }
+        }
+      ];
+
+      const TRACKS = [
+        { id: 'womb', name: '子宫心跳', emoji: '💓', meta: '约 68 BPM 低频安心搏动', defaultVol: 0.65 },
+        { id: 'brown', name: '布朗噪音', emoji: '🌊', meta: '深沉低频，无刺耳杂音', defaultVol: 0.52 },
+        { id: 'pink', name: '粉红噪音', emoji: '🌫️', meta: '自然均衡，隔绝外界突发声', defaultVol: 0.50 },
+        { id: 'shush', name: '轻柔嘘嘘声', emoji: '🤫', meta: '模拟家长轻拍安抚节奏', defaultVol: 0.38 },
+        { id: 'rain', name: '温柔夜雨', emoji: '🌧️', meta: '细腻窗外雨幕与微滴', defaultVol: 0.55 },
+        { id: 'ocean', name: '微风海浪', emoji: '🐚', meta: '缓慢潮汐呼吸律动', defaultVol: 0.48 },
+        { id: 'musicbox', name: '八音盒 · 小星星', emoji: '✨', meta: '清澈慢速八音盒旋律', defaultVol: 0.60 },
+        { id: 'lullaby', name: '柔音 · 勃拉姆斯', emoji: '🎹', meta: '温暖柔化经典摇篮曲', defaultVol: 0.64 }
+      ];
+
+      /* ======================== App State ======================== */
+      const STORAGE_KEY = 'baby_sleep_aid_saved_presets_v1';
+
+      const state = {
+        isPlaying: false,
+        currentAgeId: '0-3m',
+        masterVolume: 0.55,
+        timerTotalSec: 45 * 60,     // 0 means continuous
+        timerRemainSec: 45 * 60,
+        fadeDurationSec: 60,
+        tracks: {},
+        savedPresets: [],
+        nightLightOpen: false,
+        nlBrightness: 45,
+        nlBreathing: true
+      };
+
+      TRACKS.forEach(t => {
+        state.tracks[t.id] = { enabled: false, volume: t.defaultVol };
+      });
+
+      /* ======================== Web Audio Synthesis Engine ======================== */
+      class BabyAudioEngine {
+        constructor() {
+          this.ctx = null;
+          this.masterGain = null;
+          this.fadeGain = null;
+          this.analyser = null;
+          this.nodes = {};
+          this.schedulers = {};
+          this.noiseBuffers = {};
+        }
+
+        ensureContext() {
+          if (!this.ctx) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            this.ctx = new AudioCtx();
+            this.fadeGain = this.ctx.createGain();
+            this.fadeGain.gain.value = 1.0;
+
+            this.masterGain = this.ctx.createGain();
+            this.masterGain.gain.value = state.masterVolume * 0.65;
+
+            // Gentle safety compressor & soft limiter
+            this.compressor = this.ctx.createDynamicsCompressor();
+            this.compressor.threshold.value = -14;
+            this.compressor.knee.value = 18;
+            this.compressor.ratio.value = 4;
+            this.compressor.attack.value = 0.02;
+            this.compressor.release.value = 0.25;
+
+            this.analyser = this.ctx.createAnalyser();
+            this.analyser.fftSize = 128;
+            this.analyser.smoothingTimeConstant = 0.85;
+
+            this.fadeGain.connect(this.masterGain);
+            this.masterGain.connect(this.compressor);
+            this.compressor.connect(this.analyser);
+            this.analyser.connect(this.ctx.destination);
+
+            this._buildNoiseBuffers();
+          }
+          if (this.ctx.state === 'suspended') {
+            return this.ctx.resume();
+          }
+          return Promise.resolve();
+        }
+
+        _buildNoiseBuffers() {
+          const sr = this.ctx.sampleRate;
+          const len = sr * 4;
+
+          // Pink noise (Paul Kellet's filter)
+          const pinkBuf = this.ctx.createBuffer(1, len, sr);
+          const pinkData = pinkBuf.getChannelData(0);
+          let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
+          for (let i = 0; i < len; i++) {
+            const white = Math.random() * 2 - 1;
+            b0 = 0.99886 * b0 + white * 0.0555179;
+            b1 = 0.99332 * b1 + white * 0.0750759;
+            b2 = 0.96900 * b2 + white * 0.1538520;
+            b3 = 0.86650 * b3 + white * 0.3104856;
+            b4 = 0.55000 * b4 + white * 0.5329522;
+            b5 = -0.7616 * b5 - white * 0.0168980;
+            pinkData[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362) * 0.05;
+            b6 = white * 0.115926;
+          }
+          this.noiseBuffers.pink = pinkBuf;
+
+          // Brown noise (integrated white noise)
+          const brownBuf = this.ctx.createBuffer(1, len, sr);
+          const brownData = brownBuf.getChannelData(0);
+          let lastOut = 0.0;
+          for (let i = 0; i < len; i++) {
+            const white = Math.random() * 2 - 1;
+            brownData[i] = (lastOut + 0.02 * white) / 1.02;
+            lastOut = brownData[i];
+            brownData[i] *= 2.4;
+          }
+          this.noiseBuffers.brown = brownBuf;
+
+          // White noise for filtered rain / shush
+          const whiteBuf = this.ctx.createBuffer(1, len, sr);
+          const whiteData = whiteBuf.getChannelData(0);
+          for (let i = 0; i < len; i++) {
+            whiteData[i] = (Math.random() * 2 - 1) * 0.45;
+          }
+          this.noiseBuffers.white = whiteBuf;
+        }
+
+        setMasterVolume(vol) {
+          if (!this.ctx || !this.masterGain) return;
+          const target = Math.max(0, Math.min(1, vol)) * 0.68;
+          this.masterGain.gain.setTargetAtTime(target, this.ctx.currentTime, 0.06);
+        }
+
+        setFadeMultiplier(mult) {
+          if (!this.ctx || !this.fadeGain) return;
+          const clamped = Math.max(0.0001, Math.min(1, mult));
+          this.fadeGain.gain.setTargetAtTime(clamped, this.ctx.currentTime, 0.12);
+        }
+
+        async startAllEnabled() {
+          await this.ensureContext();
+          this.fadeGain.gain.cancelScheduledValues(this.ctx.currentTime);
+          this.fadeGain.gain.setValueAtTime(0.01, this.ctx.currentTime);
+          this.fadeGain.gain.linearRampToValueAtTime(1.0, this.ctx.currentTime + 0.6);
+          this.setMasterVolume(state.masterVolume);
+
+          TRACKS.forEach(t => {
+            if (state.tracks[t.id].enabled) {
+              this.startTrack(t.id, state.tracks[t.id].volume);
+            } else {
+              this.stopTrack(t.id);
+            }
+          });
+        }
+
+        stopAll() {
+          if (!this.ctx) return;
+          TRACKS.forEach(t => this.stopTrack(t.id));
+        }
+
+        updateTrackVolume(id, vol) {
+          const entry = this.nodes[id];
+          if (!entry || !this.ctx) return;
+          entry.gain.gain.setTargetAtTime(vol * entry.scale, this.ctx.currentTime, 0.08);
+        }
+
+        startTrack(id, vol) {
+          if (!this.ctx) return;
+          if (this.nodes[id]) {
+            this.updateTrackVolume(id, vol);
+            return;
+          }
+
+          const trackGain = this.ctx.createGain();
+          trackGain.gain.setValueAtTime(0.001, this.ctx.currentTime);
+          trackGain.connect(this.fadeGain);
+
+          let scale = 0.6;
+          const cleanup = [];
+
+          if (id === 'brown') {
+            scale = 0.65;
+            const src = this.ctx.createBufferSource();
+            src.buffer = this.noiseBuffers.brown;
+            src.loop = true;
+            const lp = this.ctx.createBiquadFilter();
+            lp.type = 'lowpass';
+            lp.frequency.value = 320;
+            src.connect(lp);
+            lp.connect(trackGain);
+            src.start();
+            cleanup.push(() => { try { src.stop(); } catch (e) {} });
+          } else if (id === 'pink') {
+            scale = 0.55;
+            const src = this.ctx.createBufferSource();
+            src.buffer = this.noiseBuffers.pink;
+            src.loop = true;
+            const lp = this.ctx.createBiquadFilter();
+            lp.type = 'lowpass';
+            lp.frequency.value = 1350;
+            src.connect(lp);
+            lp.connect(trackGain);
+            src.start();
+            cleanup.push(() => { try { src.stop(); } catch (e) {} });
+          } else if (id === 'rain') {
+            scale = 0.58;
+            const src = this.ctx.createBufferSource();
+            src.buffer = this.noiseBuffers.pink;
+            src.loop = true;
+            const bp = this.ctx.createBiquadFilter();
+            bp.type = 'bandpass';
+            bp.frequency.value = 1150;
+            bp.Q.value = 0.6;
+            const lp = this.ctx.createBiquadFilter();
+            lp.type = 'lowpass';
+            lp.frequency.value = 2600;
+            src.connect(bp);
+            bp.connect(lp);
+            lp.connect(trackGain);
+            src.start();
+            cleanup.push(() => { try { src.stop(); } catch (e) {} });
+
+            // Soft distant raindrop plinks
+            const dropInterval = setInterval(() => {
+              if (!this.ctx || !this.nodes.rain) return;
+              if (Math.random() > 0.45) return;
+              const now = this.ctx.currentTime;
+              const osc = this.ctx.createOscillator();
+              const g = this.ctx.createGain();
+              osc.type = 'sine';
+              const f = 900 + Math.random() * 900;
+              osc.frequency.setValueAtTime(f, now);
+              osc.frequency.exponentialRampToValueAtTime(f * 0.65, now + 0.06);
+              g.gain.setValueAtTime(0.0001, now);
+              g.gain.linearRampToValueAtTime(0.025, now + 0.01);
+              g.gain.exponentialRampToValueAtTime(0.0001, now + 0.08);
+              osc.connect(g);
+              g.connect(trackGain);
+              osc.start(now);
+              osc.stop(now + 0.09);
+            }, 340);
+            cleanup.push(() => clearInterval(dropInterval));
+          } else if (id === 'ocean') {
+            scale = 0.62;
+            const src = this.ctx.createBufferSource();
+            src.buffer = this.noiseBuffers.pink;
+            src.loop = true;
+            const lp = this.ctx.createBiquadFilter();
+            lp.type = 'lowpass';
+            lp.frequency.value = 520;
+            const waveGain = this.ctx.createGain();
+            waveGain.gain.value = 0.55;
+
+            const lfo = this.ctx.createOscillator();
+            lfo.type = 'sine';
+            lfo.frequency.value = 0.11; // ~9 sec gentle tide cycle
+            const lfoAmp = this.ctx.createGain();
+            lfoAmp.gain.value = 0.38;
+            const lfoFilter = this.ctx.createGain();
+            lfoFilter.gain.value = 280;
+
+            lfo.connect(lfoAmp);
+            lfoAmp.connect(waveGain.gain);
+            lfo.connect(lfoFilter);
+            lfoFilter.connect(lp.frequency);
+
+            src.connect(lp);
+            lp.connect(waveGain);
+            waveGain.connect(trackGain);
+            src.start();
+            lfo.start();
+            cleanup.push(() => {
+              try { src.stop(); lfo.stop(); } catch (e) {}
+            });
+          } else if (id === 'womb') {
+            scale = 0.78;
+            // Warm muffled background
+            const bg = this.ctx.createBufferSource();
+            bg.buffer = this.noiseBuffers.brown;
+            bg.loop = true;
+            const bgLp = this.ctx.createBiquadFilter();
+            bgLp.type = 'lowpass';
+            bgLp.frequency.value = 150;
+            const bgG = this.ctx.createGain();
+            bgG.gain.value = 0.32;
+            bg.connect(bgLp);
+            bgLp.connect(bgG);
+            bgG.connect(trackGain);
+            bg.start();
+            cleanup.push(() => { try { bg.stop(); } catch (e) {} });
+
+            // 68 BPM "lub-dub" heartbeat
+            const beatPulse = () => {
+              if (!this.ctx || !this.nodes.womb) return;
+              const now = this.ctx.currentTime;
+              const makeThump = (offset, freq, peak) => {
+                const osc = this.ctx.createOscillator();
+                const g = this.ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(freq, now + offset);
+                osc.frequency.exponentialRampToValueAtTime(34, now + offset + 0.18);
+                g.gain.setValueAtTime(0.0001, now + offset);
+                g.gain.linearRampToValueAtTime(peak, now + offset + 0.03);
+                g.gain.exponentialRampToValueAtTime(0.0001, now + offset + 0.24);
+                osc.connect(g);
+                g.connect(trackGain);
+                osc.start(now + offset);
+                osc.stop(now + offset + 0.26);
+              };
+              makeThump(0.0, 68, 0.72);
+              makeThump(0.24, 56, 0.45);
+            };
+            beatPulse();
+            const iv = setInterval(beatPulse, 882); // ~68 BPM
+            cleanup.push(() => clearInterval(iv));
+          } else if (id === 'shush') {
+            scale = 0.48;
+            const src = this.ctx.createBufferSource();
+            src.buffer = this.noiseBuffers.white;
+            src.loop = true;
+            const bp = this.ctx.createBiquadFilter();
+            bp.type = 'bandpass';
+            bp.frequency.value = 1750;
+            bp.Q.value = 1.6;
+            const envGain = this.ctx.createGain();
+            envGain.gain.value = 0.001;
+
+            src.connect(bp);
+            bp.connect(envGain);
+            envGain.connect(trackGain);
+            src.start();
+            cleanup.push(() => { try { src.stop(); } catch (e) {} });
+
+            const doShush = () => {
+              if (!this.ctx || !this.nodes.shush) return;
+              const now = this.ctx.currentTime;
+              envGain.gain.cancelScheduledValues(now);
+              envGain.gain.setValueAtTime(0.001, now);
+              envGain.gain.linearRampToValueAtTime(0.55, now + 0.25);
+              envGain.gain.exponentialRampToValueAtTime(0.001, now + 0.95);
+            };
+            doShush();
+            const iv = setInterval(doShush, 1550);
+            cleanup.push(() => clearInterval(iv));
+          } else if (id === 'musicbox') {
+            scale = 0.46;
+            // Twinkle Twinkle Little Star (gentle music box in C major)
+            const notes = [
+              523.25, 523.25, 783.99, 783.99, 880.00, 880.00, 783.99, 0,
+              698.46, 698.46, 659.25, 659.25, 587.33, 587.33, 523.25, 0,
+              783.99, 783.99, 698.46, 698.46, 659.25, 659.25, 587.33, 0,
+              783.99, 783.99, 698.46, 698.46, 659.25, 659.25, 587.33, 0
+            ];
+            let step = 0;
+            const playNote = () => {
+              if (!this.ctx || !this.nodes.musicbox) return;
+              const freq = notes[step % notes.length];
+              step++;
+              if (!freq) return;
+              const now = this.ctx.currentTime;
+              const osc1 = this.ctx.createOscillator();
+              const osc2 = this.ctx.createOscillator();
+              const g = this.ctx.createGain();
+              const lp = this.ctx.createBiquadFilter();
+              lp.type = 'lowpass';
+              lp.frequency.value = 3200;
+
+              osc1.type = 'sine';
+              osc1.frequency.setValueAtTime(freq, now);
+              osc2.type = 'triangle';
+              osc2.frequency.setValueAtTime(freq * 2, now);
+
+              const g2 = this.ctx.createGain();
+              g2.gain.value = 0.14;
+
+              g.gain.setValueAtTime(0.0001, now);
+              g.gain.linearRampToValueAtTime(0.45, now + 0.015);
+              g.gain.exponentialRampToValueAtTime(0.0001, now + 1.55);
+
+              osc1.connect(lp);
+              osc2.connect(g2);
+              g2.connect(lp);
+              lp.connect(g);
+              g.connect(trackGain);
+
+              osc1.start(now);
+              osc2.start(now);
+              osc1.stop(now + 1.65);
+              osc2.stop(now + 1.65);
+            };
+            playNote();
+            const iv = setInterval(playNote, 940);
+            cleanup.push(() => clearInterval(iv));
+          } else if (id === 'lullaby') {
+            scale = 0.50;
+            // Brahms' Lullaby (warm soft electric piano / harp feel in F major)
+            const melody = [
+              { f: 329.63, b: 0.5 }, { f: 329.63, b: 0.5 }, { f: 392.00, b: 1.5 }, { f: 329.63, b: 0.5 },
+              { f: 329.63, b: 1.0 }, { f: 392.00, b: 1.5 }, { f: 0, b: 0.5 },
+              { f: 329.63, b: 0.5 }, { f: 392.00, b: 0.5 }, { f: 523.25, b: 1.0 }, { f: 493.88, b: 1.0 },
+              { f: 440.00, b: 1.0 }, { f: 440.00, b: 1.0 }, { f: 392.00, b: 1.5 }, { f: 0, b: 0.5 },
+              { f: 293.66, b: 0.5 }, { f: 329.63, b: 0.5 }, { f: 349.23, b: 1.0 }, { f: 293.66, b: 1.0 },
+              { f: 293.66, b: 0.5 }, { f: 329.63, b: 0.5 }, { f: 349.23, b: 1.5 }, { f: 0, b: 0.5 },
+              { f: 293.66, b: 0.5 }, { f: 349.23, b: 0.5 }, { f: 493.88, b: 0.5 }, { f: 440.00, b: 0.5 },
+              { f: 392.00, b: 1.0 }, { f: 493.88, b: 1.0 }, { f: 523.25, b: 2.0 }, { f: 0, b: 1.0 }
+            ];
+            let idx = 0;
+            let timerId = null;
+            const scheduleNext = () => {
+              if (!this.ctx || !this.nodes.lullaby) return;
+              const item = melody[idx % melody.length];
+              idx++;
+              if (item.f > 0) {
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const sub = this.ctx.createOscillator();
+                const lp = this.ctx.createBiquadFilter();
+                const g = this.ctx.createGain();
+                const subG = this.ctx.createGain();
+
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(item.f, now);
+                sub.type = 'sine';
+                sub.frequency.setValueAtTime(item.f * 0.5, now);
+                subG.gain.value = 0.28;
+
+                lp.type = 'lowpass';
+                lp.frequency.setValueAtTime(1100, now);
+                lp.frequency.exponentialRampToValueAtTime(420, now + 1.8);
+
+                g.gain.setValueAtTime(0.0001, now);
+                g.gain.linearRampToValueAtTime(0.42, now + 0.045);
+                g.gain.exponentialRampToValueAtTime(0.0001, now + 2.1);
+
+                osc.connect(lp);
+                sub.connect(subG);
+                subG.connect(lp);
+                lp.connect(g);
+                g.connect(trackGain);
+
+                osc.start(now);
+                sub.start(now);
+                osc.stop(now + 2.2);
+                sub.stop(now + 2.2);
+              }
+              timerId = setTimeout(scheduleNext, item.b * 960);
+            };
+            scheduleNext();
+            cleanup.push(() => { if (timerId) clearTimeout(timerId); });
+          }
+
+          trackGain.gain.setTargetAtTime(vol * scale, this.ctx.currentTime, 0.14);
+          this.nodes[id] = { gain: trackGain, scale, cleanup };
+        }
+
+        stopTrack(id) {
+          const entry = this.nodes[id];
+          if (!entry) return;
+          delete this.nodes[id];
+          if (this.ctx) {
+            try {
+              entry.gain.gain.setTargetAtTime(0.0001, this.ctx.currentTime, 0.06);
+            } catch (e) {}
+          }
+          setTimeout(() => {
+            entry.cleanup.forEach(fn => fn());
+            try { entry.gain.disconnect(); } catch (e) {}
+          }, 260);
+        }
+
+        getEnergyLevel() {
+          if (!this.analyser || !state.isPlaying) return 0;
+          const arr = new Uint8Array(this.analyser.frequencyBinCount);
+          this.analyser.getByteFrequencyData(arr);
+          let sum = 0;
+          for (let i = 0; i < arr.length; i++) sum += arr[i];
+          return sum / (arr.length * 255);
+        }
+      }
+
+      const audio = new BabyAudioEngine();
+
+      /* ======================== DOM References ======================== */
+      const appRoot = document.getElementById('appRoot');
+      const playToggleBtn = document.getElementById('playToggleBtn');
+      const playIcon = document.getElementById('playIcon');
+      const playLabel = document.getElementById('playLabel');
+      const playStatusText = document.getElementById('playStatusText');
+      const countdownDisplay = document.getElementById('countdownDisplay');
+      const countdownSub = document.getElementById('countdownSub');
+      const timerProgressBar = document.getElementById('timerProgressBar');
+      const masterVolSlider = document.getElementById('masterVolSlider');
+      const masterVolText = document.getElementById('masterVolText');
+      const volumeSafetyNote = document.getElementById('volumeSafetyNote');
+      const timerChipGrid = document.getElementById('timerChipGrid');
+      const customMinInput = document.getElementById('customMinInput');
+      const applyCustomTimerBtn = document.getElementById('applyCustomTimerBtn');
+      const extendTimerBtn = document.getElementById('extendTimerBtn');
+      const fadeSelect = document.getElementById('fadeSelect');
+      const ageGrid = document.getElementById('ageGrid');
+      const ageTipBanner = document.getElementById('ageTipBanner');
+      const tracksGrid = document.getElementById('tracksGrid');
+      const activeTrackCount = document.getElementById('activeTrackCount');
+      const presetNameInput = document.getElementById('presetNameInput');
+      const savePresetBtn = document.getElementById('savePresetBtn');
+      const savedPresetsRow = document.getElementById('savedPresetsRow');
+      const resetDefaultBtn = document.getElementById('resetDefaultBtn');
+      const openNightLightBtn = document.getElementById('openNightLightBtn');
+      const nightLightOverlay = document.getElementById('nightLightOverlay');
+      const nightLightGlow = document.getElementById('nightLightGlow');
+      const nlTimeDisplay = document.getElementById('nlTimeDisplay');
+      const nlAgeLabel = document.getElementById('nlAgeLabel');
+      const nlStatusLabel = document.getElementById('nlStatusLabel');
+      const nlBrightnessSlider = document.getElementById('nlBrightnessSlider');
+      const nlBreatheToggleBtn = document.getElementById('nlBreatheToggleBtn');
+      const unlockHoldBtn = document.getElementById('unlockHoldBtn');
+      const unlockFill = document.getElementById('unlockFill');
+      const waveCanvas = document.getElementById('waveCanvas');
+      const toastEl = document.getElementById('toast');
+
+      /* ======================== Helpers ======================== */
+      let toastTimer = null;
+      function showToast(msg) {
+        toastEl.textContent = msg;
+        toastEl.classList.add('show');
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2400);
+      }
+
+      function formatTime(sec) {
+        if (state.timerTotalSec === 0) return '∞';
+        const s = Math.max(0, Math.ceil(sec));
+        const h = Math.floor(s / 3600);
+        const m = Math.floor((s % 3600) / 60);
+        const rem = s % 60;
+        const pad = n => String(n).padStart(2, '0');
+        return h > 0 ? `${h}:${pad(m)}:${pad(rem)}` : `${pad(m)}:${pad(rem)}`;
+      }
+
+      function getEnabledCount() {
+        return TRACKS.filter(t => state.tracks[t.id].enabled).length;
+      }
+
+      function loadSavedPresets() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (Array.isArray(parsed)) state.savedPresets = parsed;
+          }
+        } catch (e) {}
+      }
+
+      function persistSavedPresets() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state.savedPresets));
+        } catch (e) {}
+      }
+
+      /* ======================== Rendering ======================== */
+      function renderAgePresets() {
+        ageGrid.innerHTML = AGE_PRESETS.map(p => `
+          <button type="button" class="age-card ${state.currentAgeId === p.id ? 'active' : ''}" data-age="${p.id}">
+            <div class="age-top">
+              <span class="age-range">${p.range}</span>
+              <span aria-hidden="true">${p.icon}</span>
+            </div>
+            <div class="age-tag">${p.tag}</div>
+            <div class="age-desc">${p.desc}</div>
+          </button>
+        `).join('');
+
+        const cur = AGE_PRESETS.find(p => p.id === state.currentAgeId) || AGE_PRESETS[0];
+        ageTipBanner.innerHTML = `<span aria-hidden="true">💡</span><span><strong>${cur.range}护理建议：</strong>${cur.tip}</span>`;
+        nlAgeLabel.textContent = `${cur.range} · ${cur.tag}安抚模式`;
+      }
+
+      function renderTracks() {
+        tracksGrid.innerHTML = TRACKS.map(t => {
+          const st = state.tracks[t.id];
+          const pct = Math.round(st.volume * 100);
+          return `
+            <div class="track-card ${st.enabled ? 'enabled' : ''}" data-track-card="${t.id}">
+              <div class="track-head">
+                <div class="track-info">
+                  <div class="track-emoji" aria-hidden="true">${t.emoji}</div>
+                  <div>
+                    <div class="track-name">${t.name}</div>
+                    <div class="track-meta">${t.meta}</div>
+                  </div>
+                </div>
+                <button type="button" class="toggle-switch ${st.enabled ? 'on' : ''}" data-toggle-track="${t.id}" aria-label="开关 ${t.name}"></button>
+              </div>
+              <div class="track-slider-row">
+                <input type="range" min="5" max="100" value="${pct}" data-vol-track="${t.id}" aria-label="${t.name} 音量" />
+                <span class="track-vol-pct" data-vol-label="${t.id}">${pct}%</span>
+              </div>
+            </div>
+          `;
+        }).join('');
+        activeTrackCount.textContent = `已开启 ${getEnabledCount()} 个音轨`;
+      }
+
+      function renderTimerUI() {
+        const formatted = formatTime(state.timerRemainSec);
+        countdownDisplay.textContent = formatted;
+        nlTimeDisplay.textContent = formatted;
+
+        if (state.timerTotalSec === 0) {
+          countdownSub.textContent = '持续播放模式 · 需手动停止';
+          timerProgressBar.style.width = '100%';
+        } else {
+          const ratio = Math.max(0, Math.min(100, (state.timerRemainSec / state.timerTotalSec) * 100));
+          timerProgressBar.style.width = `${ratio}%`;
+          if (state.isPlaying && state.timerRemainSec <= state.fadeDurationSec) {
+            countdownSub.textContent = '正在柔和渐弱淡出，不惊醒宝宝…';
+          } else {
+            countdownSub.textContent = `结束后前 ${state.fadeDurationSec} 秒自动渐弱静音`;
+          }
+        }
+
+        const chips = timerChipGrid.querySelectorAll('.chip-btn');
+        const totalMin = state.timerTotalSec === 0 ? 0 : Math.round(state.timerTotalSec / 60);
+        chips.forEach(c => {
+          const m = Number(c.dataset.min);
+          c.classList.toggle('active', m === totalMin && state.timerTotalSec % 60 === 0);
+        });
+      }
+
+      function renderPlayState() {
+        appRoot.classList.toggle('is-playing', state.isPlaying);
+        playIcon.textContent = state.isPlaying ? '⏸' : '▶';
+        playLabel.textContent = state.isPlaying ? '暂停安抚' : '开始助眠';
+        const cur = AGE_PRESETS.find(p => p.id === state.currentAgeId);
+        if (state.isPlaying) {
+          playStatusText.textContent = `正在安抚 · ${cur ? cur.range : ''} (${getEnabledCount()} 音轨)`;
+          nlStatusLabel.textContent = '正在柔和播放 · 夜间护眼防误触';
+        } else {
+          playStatusText.textContent = '已暂停 · 点击月亮继续安抚';
+          nlStatusLabel.textContent = '当前已暂停 · 夜间护眼小夜灯';
+        }
+      }
+
+      function renderVolumeSafety() {
+        const pct = Math.round(state.masterVolume * 100);
+        masterVolText.textContent = `${pct}%`;
+        masterVolSlider.value = String(pct);
+        if (pct > 75) {
+          volumeSafetyNote.classList.add('warn');
+          volumeSafetyNote.innerHTML = '<span>⚠️</span><span>当前音量偏高：建议调至 65% 以下并将设备远离婴儿床头部，保护宝宝耳膜。</span>';
+        } else {
+          volumeSafetyNote.classList.remove('warn');
+          volumeSafetyNote.innerHTML = '<span>🛡️</span><span>安全音量区间：建议将播放设备放在距离婴儿床 1–2 米处，音量温和如轻声细语。</span>';
+        }
+      }
+
+      function renderSavedPresets() {
+        if (!state.savedPresets.length) {
+          savedPresetsRow.innerHTML = '<span style="font-size:12px;color:var(--text-muted);">暂无收藏方案，调好混音后可在上方输入名称保存。</span>';
+          return;
+        }
+        savedPresetsRow.innerHTML = state.savedPresets.map(p => `
+          <span class="saved-chip">
+            <button type="button" data-load-preset="${p.id}">⭐ ${escapeHtml(p.name)}</button>
+            <button type="button" class="del-x" data-del-preset="${p.id}" aria-label="删除 ${escapeHtml(p.name)}">×</button>
+          </span>
+        `).join('');
+      }
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      /* ======================== Core Logic ======================== */
+      function applyAgePreset(ageId, silentToast) {
+        const preset = AGE_PRESETS.find(p => p.id === ageId);
+        if (!preset) return;
+        state.currentAgeId = preset.id;
+
+        TRACKS.forEach(t => {
+          if (preset.mix[t.id] !== undefined) {
+            state.tracks[t.id].enabled = true;
+            state.tracks[t.id].volume = preset.mix[t.id];
+          } else {
+            state.tracks[t.id].enabled = false;
+          }
+        });
+
+        setTimerMinutes(preset.defaultMinutes, true);
+        renderAgePresets();
+        renderTracks();
+
+        if (state.isPlaying) {
+          TRACKS.forEach(t => {
+            if (state.tracks[t.id].enabled) {
+              audio.startTrack(t.id, state.tracks[t.id].volume);
+            } else {
+              audio.stopTrack(t.id);
+            }
+          });
+        }
+        renderPlayState();
+        if (!silentToast) showToast(`已切换至 ${preset.range}（${preset.tag}）方案`);
+      }
+
+      function setTimerMinutes(minutes, silent) {
+        const m = Math.max(0, Math.min(240, Number(minutes) || 0));
+        state.timerTotalSec = m * 60;
+        state.timerRemainSec = m * 60;
+        if (state.isPlaying) {
+          audio.setFadeMultiplier(1.0);
+        }
+        renderTimerUI();
+        if (!silent) {
+          showToast(m === 0 ? '已设为持续播放' : `已设置 ${m} 分钟后自动渐弱停止`);
+        }
+      }
+
+      async function togglePlay() {
+        if (!state.isPlaying) {
+          if (getEnabledCount() === 0) {
+            // Auto-enable womb + brown if user turned everything off
+            state.tracks.brown.enabled = true;
+            renderTracks();
+          }
+          if (state.timerTotalSec > 0 && state.timerRemainSec <= 0) {
+            state.timerRemainSec = state.timerTotalSec;
+          }
+          state.isPlaying = true;
+          await audio.startAllEnabled();
+          startCountdownLoop();
+          renderPlayState();
+          renderTimerUI();
+        } else {
+          pausePlayback(false);
+        }
+      }
+
+      function pausePlayback(completed) {
+        state.isPlaying = false;
+        stopCountdownLoop();
+        audio.stopAll();
+        renderPlayState();
+        renderTimerUI();
+        if (completed) {
+          showToast('定时结束，已柔和静音，祝宝宝好梦 🌙');
+        }
+      }
+
+      let countdownInterval = null;
+      function startCountdownLoop() {
+        stopCountdownLoop();
+        let lastTs = Date.now();
+        countdownInterval = setInterval(() => {
+          if (!state.isPlaying) return;
+          const now = Date.now();
+          const dt = (now - lastTs) / 1000;
+          lastTs = now;
+
+          if (state.timerTotalSec > 0) {
+            state.timerRemainSec = Math.max(0, state.timerRemainSec - dt);
+            if (state.timerRemainSec <= state.fadeDurationSec) {
+              const fadeRatio = state.fadeDurationSec > 0 ? state.timerRemainSec / state.fadeDurationSec : 0;
+              // Smooth squared curve for gentle fade-out
+              audio.setFadeMultiplier(Math.max(0.0001, fadeRatio * fadeRatio));
+            } else {
+              audio.setFadeMultiplier(1.0);
+            }
+            renderTimerUI();
+            if (state.timerRemainSec <= 0) {
+              pausePlayback(true);
+            }
+          }
+        }, 250);
+      }
+
+      function stopCountdownLoop() {
+        if (countdownInterval) {
+          clearInterval(countdownInterval);
+          countdownInterval = null;
+        }
+      }
+
+      /* ======================== Visual Wave Animation ======================== */
+      const wCtx = waveCanvas.getContext('2d');
+      let wavePhase = 0;
+      function drawWaveLoop() {
+        const w = waveCanvas.width;
+        const h = waveCanvas.height;
+        const cx = w / 2;
+        const cy = h / 2;
+        wCtx.clearRect(0, 0, w, h);
+
+        const energy = audio.getEnergyLevel();
+        const baseR = 128;
+        wavePhase += state.isPlaying ? 0.025 : 0.008;
+
+        const points = 64;
+        wCtx.beginPath();
+        for (let i = 0; i <= points; i++) {
+          const angle = (i / points) * Math.PI * 2;
+          const ripple = state.isPlaying
+            ? Math.sin(angle * 4 + wavePhase) * (4 + energy * 18) + Math.cos(angle * 3 - wavePhase * 1.3) * (3 + energy * 10)
+            : Math.sin(angle * 3 + wavePhase) * 2;
+          const r = baseR + ripple;
+          const x = cx + Math.cos(angle) * r;
+          const y = cy + Math.sin(angle) * r;
+          if (i === 0) wCtx.moveTo(x, y);
+          else wCtx.lineTo(x, y);
+        }
+        wCtx.closePath();
+        wCtx.strokeStyle = state.isPlaying ? 'rgba(244, 201, 131, 0.5)' : 'rgba(148, 163, 248, 0.18)';
+        wCtx.lineWidth = 2.5;
+        wCtx.stroke();
+
+        requestAnimationFrame(drawWaveLoop);
+      }
+
+      /* ======================== Event Listeners ======================== */
+      playToggleBtn.addEventListener('click', togglePlay);
+
+      masterVolSlider.addEventListener('input', e => {
+        state.masterVolume = Number(e.target.value) / 100;
+        audio.setMasterVolume(state.masterVolume);
+        renderVolumeSafety();
+      });
+
+      timerChipGrid.addEventListener('click', e => {
+        const btn = e.target.closest('[data-min]');
+        if (!btn) return;
+        setTimerMinutes(Number(btn.dataset.min), false);
+      });
+
+      applyCustomTimerBtn.addEventListener('click', () => {
+        const val = Number(customMinInput.value);
+        if (!val || val < 1 || val > 240) {
+          showToast('请输入 1–240 之间的分钟数');
+          return;
+        }
+        setTimerMinutes(val, false);
+        customMinInput.value = '';
+      });
+
+      extendTimerBtn.addEventListener('click', () => {
+        if (state.timerTotalSec === 0) {
+          setTimerMinutes(10, false);
+          return;
+        }
+        state.timerTotalSec += 600;
+        state.timerRemainSec += 600;
+        if (state.isPlaying && state.timerRemainSec > state.fadeDurationSec) {
+          audio.setFadeMultiplier(1.0);
+        }
+        renderTimerUI();
+        showToast('已延长 10 分钟');
+      });
+
+      fadeSelect.addEventListener('change', e => {
+        state.fadeDurationSec = Number(e.target.value);
+        renderTimerUI();
+        showToast(`停止前 ${state.fadeDurationSec} 秒将自动渐弱静音`);
+      });
+
+      ageGrid.addEventListener('click', e => {
+        const card = e.target.closest('[data-age]');
+        if (!card) return;
+        applyAgePreset(card.dataset.age, false);
+      });
+
+      resetDefaultBtn.addEventListener('click', () => {
+        applyAgePreset(state.currentAgeId, false);
+      });
+
+      tracksGrid.addEventListener('click', e => {
+        const toggleBtn = e.target.closest('[data-toggle-track]');
+        if (!toggleBtn) return;
+        const id = toggleBtn.dataset.toggleTrack;
+        const tr = state.tracks[id];
+        tr.enabled = !tr.enabled;
+
+        if (state.isPlaying) {
+          if (tr.enabled) audio.startTrack(id, tr.volume);
+          else audio.stopTrack(id);
+        }
+        renderTracks();
+        renderPlayState();
+      });
+
+      tracksGrid.addEventListener('input', e => {
+        const slider = e.target.closest('[data-vol-track]');
+        if (!slider) return;
+        const id = slider.dataset.volTrack;
+        const vol = Number(slider.value) / 100;
+        state.tracks[id].volume = vol;
+
+        const label = tracksGrid.querySelector(`[data-vol-label="${id}"]`);
+        if (label) label.textContent = `${slider.value}%`;
+
+        // Auto-enable track when user adjusts its slider
+        if (!state.tracks[id].enabled) {
+          state.tracks[id].enabled = true;
+          const card = tracksGrid.querySelector(`[data-track-card="${id}"]`);
+          const sw = tracksGrid.querySelector(`[data-toggle-track="${id}"]`);
+          if (card) card.classList.add('enabled');
+          if (sw) sw.classList.add('on');
+          activeTrackCount.textContent = `已开启 ${getEnabledCount()} 个音轨`;
+          if (state.isPlaying) audio.startTrack(id, vol);
+          renderPlayState();
+        } else if (state.isPlaying) {
+          audio.updateTrackVolume(id, vol);
+        }
+      });
+
+      savePresetBtn.addEventListener('click', () => {
+        const name = presetNameInput.value.trim();
+        if (!name) {
+          showToast('请先给方案起个名字');
+          return;
+        }
+        if (getEnabledCount() === 0) {
+          showToast('请至少开启一个音轨再保存');
+          return;
+        }
+        const mix = {};
+        TRACKS.forEach(t => {
+          if (state.tracks[t.id].enabled) mix[t.id] = Number(state.tracks[t.id].volume.toFixed(2));
+        });
+        state.savedPresets.unshift({
+          id: 'p_' + Date.now(),
+          name,
+          minutes: state.timerTotalSec === 0 ? 0 : Math.round(state.timerTotalSec / 60),
+          mix
+        });
+        state.savedPresets = state.savedPresets.slice(0, 8);
+        persistSavedPresets();
+        presetNameInput.value = '';
+        renderSavedPresets();
+        showToast(`已保存方案「${name}」`);
+      });
+
+      savedPresetsRow.addEventListener('click', e => {
+        const loadBtn = e.target.closest('[data-load-preset]');
+        if (loadBtn) {
+          const p = state.savedPresets.find(x => x.id === loadBtn.dataset.loadPreset);
+          if (!p) return;
+          TRACKS.forEach(t => {
+            if (p.mix[t.id] !== undefined) {
+              state.tracks[t.id].enabled = true;
+              state.tracks[t.id].volume = p.mix[t.id];
+            } else {
+              state.tracks[t.id].enabled = false;
+            }
+          });
+          setTimerMinutes(p.minutes, true);
+          renderTracks();
+          if (state.isPlaying) {
+            TRACKS.forEach(t => {
+              if (state.tracks[t.id].enabled) audio.startTrack(t.id, state.tracks[t.id].volume);
+              else audio.stopTrack(t.id);
+            });
+          }
+          renderPlayState();
+          showToast(`已应用方案「${p.name}」`);
+          return;
+        }
+
+        const delBtn = e.target.closest('[data-del-preset]');
+        if (delBtn) {
+          state.savedPresets = state.savedPresets.filter(x => x.id !== delBtn.dataset.delPreset);
+          persistSavedPresets();
+          renderSavedPresets();
+          showToast('已删除收藏方案');
+        }
+      });
+
+      /* ======================== Night Light & Hold-to-Unlock ======================== */
+      function updateNightLightStyle() {
+        nightLightGlow.style.opacity = String(state.nlBrightness / 100);
+        nightLightOverlay.classList.toggle('breathing', state.nlBreathing);
+        nlBreatheToggleBtn.textContent = `呼吸微光：${state.nlBreathing ? '开启' : '关闭'}`;
+      }
+
+      openNightLightBtn.addEventListener('click', () => {
+        state.nightLightOpen = true;
+        nightLightOverlay.classList.add('open');
+        nightLightOverlay.setAttribute('aria-hidden', 'false');
+        updateNightLightStyle();
+      });
+
+      nlBrightnessSlider.addEventListener('input', e => {
+        state.nlBrightness = Number(e.target.value);
+        updateNightLightStyle();
+      });
+
+      nlBreatheToggleBtn.addEventListener('click', () => {
+        state.nlBreathing = !state.nlBreathing;
+        updateNightLightStyle();
+      });
+
+      let holdRaf = null;
+      let holdStart = 0;
+      const HOLD_MS = 1000;
+
+      function startUnlockHold(e) {
+        e.preventDefault();
+        cancelUnlockHold();
+        holdStart = performance.now();
+        const tick = (now) => {
+          const pct = Math.min(100, ((now - holdStart) / HOLD_MS) * 100);
+          unlockFill.style.width = `${pct}%`;
+          if (pct >= 100) {
+            cancelUnlockHold();
+            state.nightLightOpen = false;
+            nightLightOverlay.classList.remove('open');
+            nightLightOverlay.setAttribute('aria-hidden', 'true');
+            return;
+          }
+          holdRaf = requestAnimationFrame(tick);
+        };
+        holdRaf = requestAnimationFrame(tick);
+      }
+
+      function cancelUnlockHold() {
+        if (holdRaf) {
+          cancelAnimationFrame(holdRaf);
+          holdRaf = null;
+        }
+        unlockFill.style.width = '0%';
+      }
+
+      unlockHoldBtn.addEventListener('mousedown', startUnlockHold);
+      unlockHoldBtn.addEventListener('touchstart', startUnlockHold, { passive: false });
+      window.addEventListener('mouseup', cancelUnlockHold);
+      window.addEventListener('touchend', cancelUnlockHold);
+      window.addEventListener('touchcancel', cancelUnlockHold);
+
+      /* ======================== Init ======================== */
+      loadSavedPresets();
+      applyAgePreset('0-3m', true);
+      renderVolumeSafety();
+      renderSavedPresets();
+      renderPlayState();
+      renderTimerUI();
+      drawWaveLoop();
+    })();
+  </script>
+</body>
+</html>
