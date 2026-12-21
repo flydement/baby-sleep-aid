@@ -540,6 +540,11 @@ summary:focus-visible {
   font-variant-numeric: tabular-nums;
 }
 
+.sec-meta.warn {
+  color: var(--warn);
+  font-weight: 500;
+}
+
 .guide-trigger-btn {
   appearance: none;
   border: none;
@@ -569,7 +574,8 @@ summary:focus-visible {
 /* ======================== 2. Age Stage Strip ======================== */
 .age-strip {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 2px;
   border-bottom: 1px solid var(--line-strong);
 }
 
@@ -577,10 +583,11 @@ summary:focus-visible {
   appearance: none;
   border: none;
   background: transparent;
-  padding: 6px 4px 9px;
+  padding: 6px 2px 9px;
   text-align: left;
   cursor: pointer;
   position: relative;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 1px;
@@ -592,7 +599,7 @@ summary:focus-visible {
   content: "";
   position: absolute;
   left: 0;
-  right: 8px;
+  right: 6px;
   bottom: -1px;
   height: 2px;
   background-color: var(--accent);
@@ -603,6 +610,10 @@ summary:focus-visible {
 
 .age-tab:hover {
   color: var(--ink);
+}
+
+.age-tab:active {
+  opacity: 0.72;
 }
 
 .age-tab[aria-selected="true"] {
@@ -619,6 +630,14 @@ summary:focus-visible {
   letter-spacing: 0.01em;
   font-variant-numeric: tabular-nums;
   line-height: 1.28;
+  white-space: nowrap;
+}
+
+@media (max-width: 390px) {
+  .age-range {
+    font-size: 0.875rem;
+    letter-spacing: 0;
+  }
 }
 
 .age-tab[aria-selected="true"] .age-range {
@@ -629,8 +648,9 @@ summary:focus-visible {
 .age-stage-name {
   font-size: var(--text-sm);
   color: var(--ink-muted);
-  letter-spacing: 0.03em;
+  letter-spacing: 0.02em;
   line-height: 1.28;
+  white-space: nowrap;
 }
 
 .age-advice {
@@ -666,6 +686,7 @@ summary:focus-visible {
   flex-direction: column;
   justify-content: space-between;
   gap: 5px;
+  cursor: pointer;
   transition: background-color 180ms var(--ease), border-color 180ms var(--ease), box-shadow 180ms var(--ease);
 }
 
@@ -872,6 +893,35 @@ input[type="range"].pad-slider.is-off::-webkit-slider-thumb {
   box-shadow: none;
 }
 
+input[type="range"].pad-slider.is-off::-moz-range-progress {
+  background: transparent;
+}
+
+input[type="range"].pad-slider.is-off::-moz-range-thumb {
+  width: 10px;
+  height: 10px;
+  background-color: var(--ink-muted);
+  border-width: 1.5px;
+  box-shadow: none;
+}
+
+@media (pointer: coarse) {
+  input[type="range"] {
+    height: 26px;
+  }
+
+  input[type="range"]::-webkit-slider-thumb {
+    width: 16px;
+    height: 16px;
+    margin-top: -6.5px;
+  }
+
+  input[type="range"]::-moz-range-thumb {
+    width: 16px;
+    height: 16px;
+  }
+}
+
 /* ======================== 4. One-Tap Scenario Recipes (场景配方) ======================== */
 .scene-section {
   min-width: 0;
@@ -879,37 +929,27 @@ input[type="range"].pad-slider.is-off::-webkit-slider-thumb {
 }
 
 .scene-strip {
-  display: flex;
-  align-items: stretch;
-  gap: 20px;
-  overflow-x: auto;
-  overflow-y: hidden;
-  overscroll-behavior-x: contain;
-  scroll-snap-type: x proximity;
-  scrollbar-width: none;
-  border-bottom: 1px solid var(--line-strong);
-  padding-bottom: 1px;
-}
-
-.scene-strip::-webkit-scrollbar {
-  display: none;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 16px;
+  row-gap: 4px;
 }
 
 .scene-tab {
   appearance: none;
   border: none;
+  border-bottom: 1px solid var(--line);
   background: transparent;
-  padding: 6px 2px 10px;
+  padding: 8px 2px 10px;
   text-align: left;
   cursor: pointer;
   position: relative;
-  flex: 0 0 auto;
-  scroll-snap-align: start;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 2px;
   color: var(--ink-secondary);
-  transition: color 160ms var(--ease);
+  transition: color 160ms var(--ease), border-color 160ms var(--ease);
 }
 
 .scene-tab::after {
@@ -917,7 +957,7 @@ input[type="range"].pad-slider.is-off::-webkit-slider-thumb {
   position: absolute;
   left: 0;
   right: 0;
-  bottom: -2px;
+  bottom: -1px;
   height: 2px;
   background-color: var(--accent);
   transform: scaleX(0);
@@ -927,6 +967,11 @@ input[type="range"].pad-slider.is-off::-webkit-slider-thumb {
 
 .scene-tab:hover {
   color: var(--ink);
+  border-bottom-color: var(--line-strong);
+}
+
+.scene-tab:active {
+  opacity: 0.72;
 }
 
 .scene-tab[aria-pressed="true"] {
@@ -943,6 +988,8 @@ input[type="range"].pad-slider.is-off::-webkit-slider-thumb {
   letter-spacing: 0.02em;
   line-height: 1.3;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .scene-tab[aria-pressed="true"] .scene-name {
@@ -956,16 +1003,24 @@ input[type="range"].pad-slider.is-off::-webkit-slider-thumb {
   letter-spacing: 0.02em;
   line-height: 1.3;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@media (min-width: 600px) {
+  .scene-strip {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    column-gap: 18px;
+  }
 }
 
 @media (min-width: 900px) {
   .scene-strip {
-    justify-content: space-between;
-    gap: 10px;
+    column-gap: 20px;
   }
 
   .scene-tab {
-    padding: 6px 0 10px;
+    padding: 8px 0 10px;
   }
 
   .scene-name,
@@ -1347,6 +1402,28 @@ input[type="range"].pad-slider.is-off::-webkit-slider-thumb {
   overscroll-behavior: contain;
 }
 
+.guide-mix-preview {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+}
+
+.guide-mix-tracks {
+  font-size: var(--text-body);
+  font-weight: 500;
+  color: var(--accent);
+}
+
+.guide-mix-dur {
+  font-size: var(--text-sm);
+  color: var(--ink-muted);
+  font-variant-numeric: tabular-nums;
+}
+
 .guide-metrics {
   display: grid;
   grid-template-columns: 1fr;
@@ -1600,12 +1677,26 @@ input[type="range"].pad-slider.is-off::-webkit-slider-thumb {
   border-color: #1f1209;
 }
 
+.nl-dim-row input[type="range"]::-moz-range-track {
+  background: rgba(244, 186, 114, 0.20);
+}
+
+.nl-dim-row input[type="range"]::-moz-range-progress {
+  background: rgba(244, 186, 114, 0.78);
+}
+
+.nl-dim-row input[type="range"]::-moz-range-thumb {
+  background-color: #f6ce98;
+  border-color: #1f1209;
+}
+
 .nl-actions-row {
   width: 100%;
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 20px;
+  flex-wrap: wrap;
+  gap: 12px 18px;
 }
 
 .nl-sub-btn {
@@ -1639,6 +1730,8 @@ input[type="range"].pad-slider.is-off::-webkit-slider-thumb {
   font-size: var(--text-body);
   font-weight: 500;
   cursor: pointer;
+  touch-action: none;
+  -webkit-touch-callout: none;
 }
 
 .unlock-fill {
@@ -1654,6 +1747,85 @@ input[type="range"].pad-slider.is-off::-webkit-slider-thumb {
 .unlock-text {
   position: relative;
   z-index: 2;
+}
+
+/* Deep Crimson Low-Melatonin Night Light Mode (暗赤红) */
+.nightlight[data-nl-tone="red"] {
+  background-color: #070404;
+  color: #e8a298;
+}
+
+.nightlight[data-nl-tone="red"] .nl-glow {
+  background: radial-gradient(circle at 50% 42%, rgba(196, 56, 42, 0.42) 0%, rgba(102, 22, 16, 0.18) 44%, rgba(7, 4, 4, 0.96) 78%);
+}
+
+.nightlight[data-nl-tone="red"] .nl-wall-clock {
+  color: rgba(236, 158, 146, 0.56);
+}
+
+.nightlight[data-nl-tone="red"] .nl-clock {
+  color: rgba(238, 166, 154, 0.88);
+}
+
+.nightlight[data-nl-tone="red"] .nl-caption {
+  color: rgba(236, 158, 146, 0.72);
+}
+
+.nightlight[data-nl-tone="red"] .nl-mix-note {
+  color: rgba(236, 158, 146, 0.50);
+}
+
+.nightlight[data-nl-tone="red"] .nl-dim-row {
+  color: rgba(236, 158, 146, 0.74);
+}
+
+.nightlight[data-nl-tone="red"] .nl-dim-row input[type="range"]::-webkit-slider-runnable-track {
+  background: linear-gradient(
+    to right,
+    rgba(218, 102, 88, 0.78) 0%,
+    rgba(218, 102, 88, 0.78) var(--fill),
+    rgba(218, 102, 88, 0.22) var(--fill),
+    rgba(218, 102, 88, 0.22) 100%
+  );
+}
+
+.nightlight[data-nl-tone="red"] .nl-dim-row input[type="range"]::-webkit-slider-thumb {
+  background-color: #e89b8e;
+  border-color: #1f0c0a;
+}
+
+.nightlight[data-nl-tone="red"] .nl-dim-row input[type="range"]::-moz-range-track {
+  background: rgba(218, 102, 88, 0.22);
+}
+
+.nightlight[data-nl-tone="red"] .nl-dim-row input[type="range"]::-moz-range-progress {
+  background: rgba(218, 102, 88, 0.78);
+}
+
+.nightlight[data-nl-tone="red"] .nl-dim-row input[type="range"]::-moz-range-thumb {
+  background-color: #e89b8e;
+  border-color: #1f0c0a;
+}
+
+.nightlight[data-nl-tone="red"] .nl-sub-btn {
+  color: rgba(236, 158, 146, 0.84);
+  border-bottom-color: rgba(218, 102, 88, 0.36);
+}
+
+.nightlight[data-nl-tone="red"] .nl-sub-btn:hover,
+.nightlight[data-nl-tone="red"] .nl-sub-btn.is-armed {
+  color: rgba(252, 194, 184, 0.98);
+  border-bottom-color: rgba(218, 102, 88, 0.84);
+}
+
+.nightlight[data-nl-tone="red"] .unlock-btn {
+  border-color: rgba(218, 102, 88, 0.36);
+  background-color: rgba(28, 11, 10, 0.74);
+  color: rgba(242, 174, 162, 0.92);
+}
+
+.nightlight[data-nl-tone="red"] .unlock-fill {
+  background-color: rgba(218, 102, 88, 0.30);
 }
 
 /* Toast */

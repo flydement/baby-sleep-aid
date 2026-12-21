@@ -7,8 +7,26 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="小眠" />
+  <meta name="description" content="0-6 岁婴幼儿与儿童床头白噪音、摇篮曲与分龄安睡助手，内置实时双声道声景合成与暗房夜灯。" />
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23215246'/%3E%3Cpath d='M36 16a16 16 0 1 0 12 26.5A14 14 0 0 1 36 16z' fill='%23f2f4f0'/%3E%3C/svg%3E" />
+  <script>
+    (function () {
+      try {
+        var raw = localStorage.getItem('baby_sleep_aid_session_v2');
+        var saved = raw ? JSON.parse(raw) : null;
+        var theme = saved && (saved.theme === 'dusk' || saved.theme === 'mist') ? saved.theme : null;
+        if (!theme) {
+          var h = new Date().getHours();
+          var preferDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+          theme = (h >= 21 || h < 6 || preferDark) ? 'dusk' : 'mist';
+        }
+        document.documentElement.setAttribute('data-theme', theme);
+        var meta = document.getElementById('metaThemeColor');
+        if (meta) meta.setAttribute('content', theme === 'dusk' ? '#111917' : '#f2f4f0');
+      } catch (e) {}
+    })();
+  </script>
   <link rel="stylesheet" href="./styles.css" />
   <title>小眠</title>
 </head>
@@ -17,7 +35,7 @@
     <header class="topbar">
       <div class="brand">
         <h1 class="brand-wordmark">小眠</h1>
-        <span class="brand-tagline">婴儿白噪音与摇篮曲</span>
+        <span class="brand-tagline">婴幼儿与儿童助眠声景</span>
       </div>
       <div class="top-actions">
         <button type="button" class="header-action" id="themeToggleBtn" aria-label="切换晨雾与暮色外观">
@@ -198,6 +216,8 @@
         <span>亮</span>
       </div>
       <div class="nl-actions-row">
+        <button type="button" class="nl-sub-btn" id="nlPlayToggleBtn" aria-label="连点两次切换播放或暂停">开始播放</button>
+        <button type="button" class="nl-sub-btn" id="nlToneToggleBtn" aria-label="切换夜灯光色">光色：暖琥珀</button>
         <button type="button" class="nl-sub-btn" id="nlBreatheToggleBtn">呼吸微光：开</button>
         <button type="button" class="nl-sub-btn" id="nlExtendTimerBtn" aria-label="连点两次延长 10 分钟">+10 分钟</button>
       </div>

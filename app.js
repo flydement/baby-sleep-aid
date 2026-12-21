@@ -64,6 +64,7 @@
     nightLightOpen: false,
     nlBrightness: 45,
     nlBreathing: true,
+    nlTone: 'amber',
     calmBoostActive: false,
     calmBoostRemainSec: 0,
     calmBoostLevel: 0
@@ -123,6 +124,8 @@
   const nlMixLabel = document.getElementById('nlMixLabel');
   const nlStatusLabel = document.getElementById('nlStatusLabel');
   const nlBrightnessSlider = document.getElementById('nlBrightnessSlider');
+  const nlPlayToggleBtn = document.getElementById('nlPlayToggleBtn');
+  const nlToneToggleBtn = document.getElementById('nlToneToggleBtn');
   const nlBreatheToggleBtn = document.getElementById('nlBreatheToggleBtn');
   const nlExtendTimerBtn = document.getElementById('nlExtendTimerBtn');
   const unlockHoldBtn = document.getElementById('unlockHoldBtn');
@@ -226,7 +229,8 @@
         fadeDurationSec: state.fadeDurationSec,
         tracks: state.tracks,
         nlBrightness: state.nlBrightness,
-        nlBreathing: state.nlBreathing
+        nlBreathing: state.nlBreathing,
+        nlTone: state.nlTone
       };
       localStorage.setItem(SESSION_KEY, JSON.stringify(payload));
     } catch (e) {}
@@ -262,6 +266,7 @@
         nlBrightnessSlider.value = String(state.nlBrightness);
       }
       if (typeof s.nlBreathing === 'boolean') state.nlBreathing = s.nlBreathing;
+      if (s.nlTone === 'red' || s.nlTone === 'amber') state.nlTone = s.nlTone;
       if (s.tracks && typeof s.tracks === 'object') {
         TRACKS.forEach(t => {
           const saved = s.tracks[t.id];
@@ -297,7 +302,13 @@
   }
 
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible') syncWakeLock();
+    if (document.visibilityState === 'visible') {
+      syncWakeLock();
+      if (state.isPlaying && typeof audio.ensureContext === 'function') {
+        audio.ensureContext().catch(() => {});
+      }
+    }
+    syncMistHorizonLoop();
   });
 
   function syncMediaSession() {
@@ -606,7 +617,7 @@
       const ratio = Math.max(0, Math.min(1, state.timerRemainSec / state.timerTotalSec));
       timerProgressBar.style.transform = `scaleX(${ratio})`;
       if (state.isPlaying && state.timerRemainSec <= state.fadeDurationSec) {
-        countdownSub.textContent = '正在柔和渐弱静音';
+        countdownSub.textContent = `正在柔和渐弱静音（剩 ${Math.max(1, Math.ceil(state.timerRemainSec))} 秒）`;
       } else {
         countdownSub.textContent = `停止前 ${state.fadeDurationSec} 秒柔和渐弱`;
       }
@@ -626,21 +637,25 @@
     playIcon.innerHTML = state.isPlaying ? PAUSE_SVG : PLAY_SVG;
     playToggleBtn.setAttribute('aria-label', state.isPlaying ? '暂停播放' : '开始播放');
     nlStatusLabel.textContent = state.isPlaying ? '播放中 · 夜灯防误触' : '已暂停 · 夜灯防误触';
+    resetNlPlayArm();
     syncMediaSession();
     syncWakeLock();
   }
 
   function renderVolumeSafety() {
     const pct = Math.round(state.masterVolume * 100);
-    masterVolText.innerHTML = formatPctHtml(pct);
     masterVolSlider.value = String(pct);
     syncSliderFill(masterVolSlider);
-    if (pct > 75) {
+    if (pct > 65) {
+      masterVolText.classList.add('warn');
+      masterVolText.innerHTML = `${formatPctHtml(pct)} · 音量偏高`;
       volumeSafetyNote.classList.add('warn');
-      volumeSafetyNote.textContent = '当前音量偏高，建议调至 65% 以下并远离婴儿床头。';
+      volumeSafetyNote.textContent = '当前音量偏高，为保护婴幼儿听力建议调至 60% 以下，并距小床 1-2 米。';
     } else {
+      masterVolText.classList.remove('warn');
+      masterVolText.innerHTML = `${formatPctHtml(pct)} · 护耳安全区`;
       volumeSafetyNote.classList.remove('warn');
-      volumeSafetyNote.textContent = '建议将手机或音箱放在距婴儿床 1 到 2 米处，音量如轻声细语。';
+      volumeSafetyNote.textContent = '建议将手机或音箱放在距婴儿床 1 到 2 米处，音量如轻声细语（<50 分贝）。';
     }
   }
 
@@ -709,7 +724,20 @@
       `;
     }).join('');
 
+    const mixNames = cur && cur.mix
+      ? TRACKS.filter(t => cur.mix[t.id] !== undefined).map(t => t.name).join(' · ')
+      : '';
+    const mixDur = cur && typeof cur.defaultMinutes === 'number'
+      ? (cur.defaultMinutes === 0 ? '持续播放' : `默认定时 ${cur.defaultMinutes} 分钟`)
+      : '';
+
     guideBody.innerHTML = `
+      ${mixNames ? `
+        <div class="guide-mix-preview">
+          <span class="guide-mix-tracks">推荐声景：${escapeHtml(mixNames)}</span>
+          <span class="guide-mix-dur">${escapeHtml(mixDur)}</span>
+        </div>
+      ` : ''}
       <div class="guide-metrics">
         <div class="guide-metric-item">
           <span class="guide-label">推荐清醒间隔</span>
@@ -741,6 +769,7 @@
     renderSleepGuide();
     sleepGuideOverlay.classList.add('open');
     sleepGuideOverlay.setAttribute('aria-hidden', 'false');
+    document.documentElement.style.overflow = 'hidden';
     document.body.style.overflow = 'hidden';
     closeGuideBtn.focus();
   }
@@ -751,6 +780,7 @@
     sleepGuideOverlay.classList.remove('open');
     sleepGuideOverlay.setAttribute('aria-hidden', 'true');
     if (!state.nightLightOpen) {
+      document.documentElement.style.overflow = '';
       document.body.style.overflow = '';
     }
     openGuideBtn.focus();
@@ -903,7 +933,22 @@
     if (typeof audio.setToneWarmth === 'function') {
       audio.setToneWarmth(state.toneWarmth);
     }
-    await audio.startAllEnabled(state.tracks, state.masterVolume, () => state.isPlaying && playSessionToken === myToken);
+    let initialFade = 1.0;
+    if (state.timerTotalSec > 0 && state.timerRemainSec <= state.fadeDurationSec) {
+      const fadeRatio = state.fadeDurationSec > 0 ? state.timerRemainSec / state.fadeDurationSec : 0;
+      initialFade = Math.max(0.0001, fadeRatio * fadeRatio);
+    }
+    try {
+      await audio.startAllEnabled(state.tracks, state.masterVolume, () => state.isPlaying && playSessionToken === myToken, initialFade);
+    } catch (err) {
+      if (playSessionToken === myToken) {
+        state.isPlaying = false;
+        renderPlayState();
+        renderTimerUI();
+        showToast('当前浏览器暂不支持实时音频播放');
+      }
+      return;
+    }
     if (state.isPlaying && playSessionToken === myToken) {
       if (state.calmBoostActive && typeof audio.setCalmBoost === 'function') {
         audio.setCalmBoost(state.calmBoostLevel);
@@ -931,6 +976,7 @@
     renderPlayState();
     renderTimerUI();
     if (completed) {
+      nlStatusLabel.textContent = '定时结束 · 已柔和静音';
       showToast('定时结束，已柔和静音');
     }
   }
@@ -973,6 +1019,26 @@
   const prefersReduced = Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   const smoothedBars = new Float32Array(16);
   let wavePhase = 0;
+  let mistRafId = null;
+  let lastMistFrameMs = 0;
+
+  function resizeMistCanvas() {
+    if (!waveCanvas) return;
+    const rect = waveCanvas.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const nextW = Math.round(rect.width * dpr);
+    const nextH = Math.round(rect.height * dpr);
+    if (waveCanvas.width !== nextW || waveCanvas.height !== nextH) {
+      waveCanvas.width = nextW;
+      waveCanvas.height = nextH;
+    }
+    if (prefersReduced || document.hidden || state.nightLightOpen) {
+      drawMistHorizonFrame();
+    }
+  }
+
+  window.addEventListener('resize', resizeMistCanvas);
 
   function drawMistHorizonFrame() {
     const w = waveCanvas.width;
@@ -1049,10 +1115,33 @@
     drawSpectrumRibbon(h * 0.67, 8.5, 3.1, -1.05, true, colB);
   }
 
-  function animateMistHorizon() {
-    drawMistHorizonFrame();
+  function animateMistHorizon(nowMs) {
+    mistRafId = null;
+    if (document.hidden || state.nightLightOpen) return;
+    const minInterval = state.isPlaying ? 0 : 42;
+    if (!minInterval || !lastMistFrameMs || (nowMs - lastMistFrameMs) >= minInterval) {
+      lastMistFrameMs = nowMs || performance.now();
+      drawMistHorizonFrame();
+    }
     if (!prefersReduced) {
-      requestAnimationFrame(animateMistHorizon);
+      mistRafId = requestAnimationFrame(animateMistHorizon);
+    }
+  }
+
+  function syncMistHorizonLoop() {
+    if (prefersReduced) {
+      drawMistHorizonFrame();
+      return;
+    }
+    if (document.hidden || state.nightLightOpen) {
+      if (mistRafId !== null) {
+        cancelAnimationFrame(mistRafId);
+        mistRafId = null;
+      }
+      return;
+    }
+    if (mistRafId === null) {
+      mistRafId = requestAnimationFrame(animateMistHorizon);
     }
   }
 
@@ -1060,6 +1149,21 @@
   playToggleBtn.addEventListener('click', togglePlay);
 
   window.addEventListener('keydown', e => {
+    if (e.key === 'Tab' && state.guideOpen) {
+      const focusables = sleepGuideOverlay.querySelectorAll('button:not([hidden]):not([disabled]), summary, [tabindex="0"]');
+      if (focusables.length) {
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
+        }
+      }
+      return;
+    }
     if (e.key === 'Escape') {
       if (state.nightLightOpen) {
         closeNightLight();
@@ -1153,17 +1257,28 @@
   });
 
   tracksGrid.addEventListener('click', e => {
-    const toggleBtn = e.target.closest('[data-toggle-track]');
-    if (!toggleBtn) return;
-    const id = toggleBtn.dataset.toggleTrack;
+    if (e.target.closest('.pad-slider')) return;
+    const card = e.target.closest('[data-track-card]');
+    if (!card) return;
+    const id = card.dataset.trackCard;
     const tr = state.tracks[id];
     if (!tr) return;
     tr.enabled = !tr.enabled;
     clearActiveScene();
 
     if (state.isPlaying) {
-      if (tr.enabled) audio.startTrack(id, tr.volume);
-      else audio.stopTrack(id);
+      if (tr.enabled) {
+        audio.startTrack(id, tr.volume);
+      } else {
+        audio.stopTrack(id);
+        if (getEnabledCount() === 0) {
+          renderTracks();
+          persistSession();
+          pausePlayback(false);
+          showToast('已关闭全部声景，播放已暂停');
+          return;
+        }
+      }
     }
     renderTracks();
     renderPlayState();
@@ -1217,6 +1332,9 @@
     TRACKS.forEach(t => {
       if (state.tracks[t.id].enabled) mix[t.id] = Number(state.tracks[t.id].volume.toFixed(2));
     });
+    const normalized = name.toLowerCase();
+    const existed = state.savedPresets.some(p => p.name.trim().toLowerCase() === normalized);
+    state.savedPresets = state.savedPresets.filter(p => p.name.trim().toLowerCase() !== normalized);
     state.savedPresets.unshift({
       id: 'p_' + Date.now(),
       name,
@@ -1229,7 +1347,7 @@
     presetNameInput.value = '';
     presetNameInput.blur();
     renderSavedPresets();
-    showToast(`已收藏「${name}」`);
+    showToast(existed ? `已更新收藏「${name}」` : `已收藏「${name}」`);
   }
 
   savePresetBtn.addEventListener('click', submitSavePreset);
@@ -1286,6 +1404,34 @@
 
   let nlExtendArmed = false;
   let nlExtendArmTimer = null;
+  let nlPlayArmed = false;
+  let nlPlayArmTimer = null;
+
+  function resetNlPlayArm() {
+    nlPlayArmed = false;
+    if (nlPlayArmTimer) {
+      clearTimeout(nlPlayArmTimer);
+      nlPlayArmTimer = null;
+    }
+    if (!nlPlayToggleBtn) return;
+    nlPlayToggleBtn.classList.remove('is-armed');
+    nlPlayToggleBtn.textContent = state.isPlaying ? '暂停播放' : '开始播放';
+  }
+
+  if (nlPlayToggleBtn) {
+    nlPlayToggleBtn.addEventListener('click', () => {
+      if (!nlPlayArmed) {
+        nlPlayArmed = true;
+        nlPlayToggleBtn.classList.add('is-armed');
+        nlPlayToggleBtn.textContent = state.isPlaying ? '再点确认暂停' : '再点确认播放';
+        if (nlPlayArmTimer) clearTimeout(nlPlayArmTimer);
+        nlPlayArmTimer = setTimeout(() => resetNlPlayArm(), 2600);
+        return;
+      }
+      resetNlPlayArm();
+      togglePlay();
+    });
+  }
 
   function resetNlExtendArm(customLabel) {
     nlExtendArmed = false;
@@ -1312,15 +1458,26 @@
   });
 
   function updateNightLightStyle() {
-    nightLightGlow.style.opacity = String(state.nlBrightness / 100);
+    const ratio = state.nlBrightness / 100;
+    nightLightOverlay.setAttribute('data-nl-tone', state.nlTone);
+    nightLightGlow.style.opacity = String(ratio);
+    const uiOpacity = String(Number((0.38 + ratio * 0.62).toFixed(2)));
+    const nlTop = nightLightOverlay.querySelector('.nl-top');
+    const nlBottom = nightLightOverlay.querySelector('.nl-bottom');
+    if (nlTop) nlTop.style.opacity = uiOpacity;
+    if (nlBottom) nlBottom.style.opacity = uiOpacity;
     syncSliderFill(nlBrightnessSlider);
     nightLightOverlay.classList.toggle('breathing', state.nlBreathing);
     nlBreatheToggleBtn.textContent = `呼吸微光：${state.nlBreathing ? '开' : '关'}`;
+    if (nlToneToggleBtn) {
+      nlToneToggleBtn.textContent = `光色：${state.nlTone === 'red' ? '暗赤红' : '暖琥珀'}`;
+    }
   }
 
   function closeNightLight() {
     cancelUnlockHold();
     resetNlExtendArm();
+    resetNlPlayArm();
     state.nightLightOpen = false;
     nightLightOverlay.classList.remove('open');
     nightLightOverlay.setAttribute('aria-hidden', 'true');
@@ -1330,6 +1487,7 @@
     }
     syncThemeUI();
     syncWakeLock();
+    syncMistHorizonLoop();
   }
 
   openNightLightBtn.addEventListener('click', () => {
@@ -1337,6 +1495,7 @@
     state.nightLightOpen = true;
     updateWallClock();
     resetNlExtendArm();
+    resetNlPlayArm();
     nightLightOverlay.classList.add('open');
     nightLightOverlay.setAttribute('aria-hidden', 'false');
     document.documentElement.style.overflow = 'hidden';
@@ -1345,6 +1504,7 @@
     updateNightLightStyle();
     syncThemeUI();
     syncWakeLock();
+    syncMistHorizonLoop();
   });
 
   nlBrightnessSlider.addEventListener('input', e => {
@@ -1358,6 +1518,14 @@
     updateNightLightStyle();
     persistSession();
   });
+
+  if (nlToneToggleBtn) {
+    nlToneToggleBtn.addEventListener('click', () => {
+      state.nlTone = state.nlTone === 'red' ? 'amber' : 'red';
+      updateNightLightStyle();
+      persistSession();
+    });
+  }
 
   let holdRaf = null;
   let holdStart = 0;
@@ -1387,11 +1555,18 @@
     unlockFill.style.width = '0%';
   }
 
-  unlockHoldBtn.addEventListener('mousedown', startUnlockHold);
-  unlockHoldBtn.addEventListener('touchstart', startUnlockHold, { passive: false });
-  window.addEventListener('mouseup', cancelUnlockHold);
-  window.addEventListener('touchend', cancelUnlockHold);
-  window.addEventListener('touchcancel', cancelUnlockHold);
+  unlockHoldBtn.addEventListener('contextmenu', e => e.preventDefault());
+  if ('PointerEvent' in window) {
+    unlockHoldBtn.addEventListener('pointerdown', startUnlockHold);
+    window.addEventListener('pointerup', cancelUnlockHold);
+    window.addEventListener('pointercancel', cancelUnlockHold);
+  } else {
+    unlockHoldBtn.addEventListener('mousedown', startUnlockHold);
+    unlockHoldBtn.addEventListener('touchstart', startUnlockHold, { passive: false });
+    window.addEventListener('mouseup', cancelUnlockHold);
+    window.addEventListener('touchend', cancelUnlockHold);
+    window.addEventListener('touchcancel', cancelUnlockHold);
+  }
 
   /* ======================== PWA Service Worker Registration ======================== */
   if ((location.protocol === 'http:' || location.protocol === 'https:') && 'serviceWorker' in navigator) {
@@ -1403,6 +1578,13 @@
   /* ======================== Init ======================== */
   loadSavedPresets();
   const hadSession = restoreSession();
+  if (!hadSession) {
+    const hour = new Date().getHours();
+    const preferDark = Boolean(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+    if (hour >= 21 || hour < 6 || preferDark) {
+      state.theme = 'dusk';
+    }
+  }
   if (typeof audio.setToneWarmth === 'function') {
     audio.setToneWarmth(state.toneWarmth);
   }
@@ -1423,5 +1605,6 @@
   updateWallClock();
   setInterval(updateWallClock, 15000);
   updateNightLightStyle();
-  animateMistHorizon();
+  resizeMistCanvas();
+  syncMistHorizonLoop();
 })();

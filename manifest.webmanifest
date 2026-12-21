@@ -1,7 +1,7 @@
 {
   "name": "小眠",
   "short_name": "小眠",
-  "description": "婴儿床头白噪音、摇篮曲与分月龄安睡助手，内置实时双声道声景合成与暗房夜灯。",
+  "description": "0-6 岁婴幼儿与儿童床头白噪音、摇篮曲与分龄安睡助手，内置实时双声道声景合成与暗房夜灯。",
   "lang": "zh-CN",
   "start_url": "./index.html",
   "scope": "./",

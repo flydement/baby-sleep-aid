@@ -142,11 +142,9 @@
         this.masterGain.connect(this.compressor);
         this.compressor.connect(this.analyser);
         this.analyser.connect(this.ctx.destination);
-
-        this._buildSeamlessNoiseBuffers();
       }
 
-      if (this.ctx.state === 'suspended') {
+      if (this.ctx.state !== 'running') {
         return this.ctx.resume().then(() => {});
       }
       return Promise.resolve();
@@ -190,45 +188,49 @@
       return buf;
     }
 
-    _buildSeamlessNoiseBuffers() {
-      // Pink noise (Paul Kellet's filter, stereo decorrelated)
-      this.noiseBuffers.pink = this._makeSeamlessStereoBuffer((arr, n) => {
-        let b0 = 0;
-        let b1 = 0;
-        let b2 = 0;
-        let b3 = 0;
-        let b4 = 0;
-        let b5 = 0;
-        let b6 = 0;
-        for (let i = 0; i < n; i++) {
-          const w = Math.random() * 2 - 1;
-          b0 = 0.99886 * b0 + w * 0.0555179;
-          b1 = 0.99332 * b1 + w * 0.0750759;
-          b2 = 0.96900 * b2 + w * 0.1538520;
-          b3 = 0.86650 * b3 + w * 0.3104856;
-          b4 = 0.55000 * b4 + w * 0.5329522;
-          b5 = -0.7616 * b5 - w * 0.0168980;
-          arr[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + w * 0.5362) * 0.048;
-          b6 = w * 0.115926;
-        }
-      });
-
-      // Brown noise (leaky integrator, DC-centered & crossfaded)
-      this.noiseBuffers.brown = this._makeSeamlessStereoBuffer((arr, n) => {
-        let last = 0.0;
-        for (let i = 0; i < n; i++) {
-          const w = Math.random() * 2 - 1;
-          last = (last + 0.02 * w) / 1.02;
-          arr[i] = last * 2.35;
-        }
-      });
-
-      // Soft white noise for shush breath texture
-      this.noiseBuffers.white = this._makeSeamlessStereoBuffer((arr, n) => {
-        for (let i = 0; i < n; i++) {
-          arr[i] = (Math.random() * 2 - 1) * 0.42;
-        }
-      });
+    _getNoiseBuffer(type) {
+      if (this.noiseBuffers[type]) return this.noiseBuffers[type];
+      if (type === 'pink') {
+        // Pink noise (Paul Kellet's filter, stereo decorrelated)
+        this.noiseBuffers.pink = this._makeSeamlessStereoBuffer((arr, n) => {
+          let b0 = 0;
+          let b1 = 0;
+          let b2 = 0;
+          let b3 = 0;
+          let b4 = 0;
+          let b5 = 0;
+          let b6 = 0;
+          for (let i = 0; i < n; i++) {
+            const w = Math.random() * 2 - 1;
+            b0 = 0.99886 * b0 + w * 0.0555179;
+            b1 = 0.99332 * b1 + w * 0.0750759;
+            b2 = 0.96900 * b2 + w * 0.1538520;
+            b3 = 0.86650 * b3 + w * 0.3104856;
+            b4 = 0.55000 * b4 + w * 0.5329522;
+            b5 = -0.7616 * b5 - w * 0.0168980;
+            arr[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + w * 0.5362) * 0.048;
+            b6 = w * 0.115926;
+          }
+        });
+      } else if (type === 'brown') {
+        // Brown noise (leaky integrator, DC-centered & crossfaded)
+        this.noiseBuffers.brown = this._makeSeamlessStereoBuffer((arr, n) => {
+          let last = 0.0;
+          for (let i = 0; i < n; i++) {
+            const w = Math.random() * 2 - 1;
+            last = (last + 0.02 * w) / 1.02;
+            arr[i] = last * 2.35;
+          }
+        });
+      } else {
+        // Soft white noise for shush breath texture
+        this.noiseBuffers.white = this._makeSeamlessStereoBuffer((arr, n) => {
+          for (let i = 0; i < n; i++) {
+            arr[i] = (Math.random() * 2 - 1) * 0.42;
+          }
+        });
+      }
+      return this.noiseBuffers[type];
     }
 
     setMasterVolume(vol0to1) {
@@ -267,20 +269,24 @@
       this._smoothParam(this.comfortLowShelf.gain, targetShelfDb, 0.14);
     }
 
-    async startAllEnabled(tracksMap, masterVolume, playSessionCheck) {
+    async startAllEnabled(tracksMap, masterVolume, playSessionCheck, initialFadeMultiplier = 1.0) {
       await this.ensureContext();
       if (typeof playSessionCheck === 'function' && !playSessionCheck()) return;
 
       this._isActive = true;
       const now = this.ctx.currentTime;
+      const fadeStart = typeof initialFadeMultiplier === 'number' && !Number.isNaN(initialFadeMultiplier)
+        ? Math.max(0.0001, Math.min(1, initialFadeMultiplier))
+        : 1.0;
 
+      // Gentle 1.2s soft fade-in to avoid startling a half-asleep infant
       this.pauseGain.gain.cancelScheduledValues(now);
       this.pauseGain.gain.setValueAtTime(0.001, now);
-      this.pauseGain.gain.linearRampToValueAtTime(1.0, now + 0.55);
+      this.pauseGain.gain.linearRampToValueAtTime(1.0, now + 1.2);
 
       this.fadeGain.gain.cancelScheduledValues(now);
-      this.fadeGain.gain.setValueAtTime(1.0, now);
-      this._desiredFadeMultiplier = 1.0;
+      this.fadeGain.gain.setValueAtTime(fadeStart, now);
+      this._desiredFadeMultiplier = fadeStart;
 
       if (typeof masterVolume === 'number' && !Number.isNaN(masterVolume)) {
         this.setMasterVolume(masterVolume);
@@ -377,7 +383,7 @@
       if (id === 'brown') {
         scale = 0.65;
         const src = this.ctx.createBufferSource();
-        src.buffer = this.noiseBuffers.brown;
+        src.buffer = this._getNoiseBuffer('brown');
         src.loop = true;
 
         const lp = this.ctx.createBiquadFilter();
@@ -395,7 +401,7 @@
       } else if (id === 'pink') {
         scale = 0.55;
         const src = this.ctx.createBufferSource();
-        src.buffer = this.noiseBuffers.pink;
+        src.buffer = this._getNoiseBuffer('pink');
         src.loop = true;
 
         const lp = this.ctx.createBiquadFilter();
@@ -413,7 +419,7 @@
       } else if (id === 'rain') {
         scale = 0.58;
         const src = this.ctx.createBufferSource();
-        src.buffer = this.noiseBuffers.pink;
+        src.buffer = this._getNoiseBuffer('pink');
         src.loop = true;
 
         const bp = this.ctx.createBiquadFilter();
@@ -469,7 +475,7 @@
       } else if (id === 'ocean') {
         scale = 0.62;
         const src = this.ctx.createBufferSource();
-        src.buffer = this.noiseBuffers.pink;
+        src.buffer = this._getNoiseBuffer('pink');
         src.loop = true;
 
         const lp = this.ctx.createBiquadFilter();
@@ -547,7 +553,7 @@
       } else if (id === 'womb') {
         scale = 0.78;
         const bg = this.ctx.createBufferSource();
-        bg.buffer = this.noiseBuffers.brown;
+        bg.buffer = this._getNoiseBuffer('brown');
         bg.loop = true;
 
         const bgLp = this.ctx.createBiquadFilter();
@@ -567,34 +573,49 @@
           } catch (e) {}
         });
 
-        // Steady 68 BPM lub-dub heartbeat on hardware lookahead clock
+        // Organic ~68 BPM lub-dub heartbeat with gentle respiratory rhythm & warm 2nd harmonic
+        let beatCount = 0;
         const stopBeat = this._createLookahead((when) => {
           const makeThump = (offset, freq, peak) => {
             const t0 = when + offset;
             const osc = this.ctx.createOscillator();
+            const harm = this.ctx.createOscillator();
+            const harmG = this.ctx.createGain();
             const g = this.ctx.createGain();
+
             osc.type = 'sine';
             osc.frequency.setValueAtTime(freq, t0);
             osc.frequency.exponentialRampToValueAtTime(34, t0 + 0.18);
+
+            harm.type = 'sine';
+            harm.frequency.setValueAtTime(freq * 2, t0);
+            harm.frequency.exponentialRampToValueAtTime(68, t0 + 0.15);
+            harmG.gain.value = 0.15;
 
             g.gain.setValueAtTime(0.0001, t0);
             g.gain.linearRampToValueAtTime(peak, t0 + 0.032);
             g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.24);
 
             osc.connect(g);
+            harm.connect(harmG);
+            harmG.connect(g);
             g.connect(trackGain);
+
             osc.start(t0);
+            harm.start(t0);
             osc.stop(t0 + 0.26);
+            harm.stop(t0 + 0.22);
           };
           makeThump(0.0, 68, 0.72);
           makeThump(0.24, 56, 0.45);
-          return 0.882; // 68 BPM
+          beatCount++;
+          return 0.882 * (1 + 0.015 * Math.sin(beatCount * 0.55));
         });
         cleanup.push(stopBeat);
       } else if (id === 'shush') {
         scale = 0.48;
         const src = this.ctx.createBufferSource();
-        src.buffer = this.noiseBuffers.white;
+        src.buffer = this._getNoiseBuffer('white');
         src.loop = true;
 
         const bp = this.ctx.createBiquadFilter();
@@ -620,7 +641,7 @@
           envGain.gain.setValueAtTime(0.001, when);
           envGain.gain.linearRampToValueAtTime(peak, when + 0.26);
           envGain.gain.exponentialRampToValueAtTime(0.001, when + 0.98);
-          return 1.55;
+          return 1.52 + (Math.random() * 2 - 1) * 0.06;
         });
         cleanup.push(stopShush);
       } else if (id === 'musicbox') {
@@ -779,7 +800,7 @@
         cleanup.push(stopLullaby);
       }
 
-      this._smoothParam(trackGain.gain, clampedVol * scale, 0.14);
+      this._smoothParam(trackGain.gain, clampedVol * scale, 0.22);
       this.nodes[id] = { gain: trackGain, scale, cleanup };
     }
 
