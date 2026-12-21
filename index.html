@@ -6,28 +6,39 @@
   <title>小眠</title>
   <style>
     :root {
-      --bg: #141311;
-      --surface: #1b1916;
-      --surface-raised: #221f1b;
-      --line: rgba(235, 229, 217, 0.10);
-      --line-strong: rgba(235, 229, 217, 0.19);
-      --text: #ece7dc;
-      --text-secondary: #a59e91;
-      --text-muted: #968f83;
-      --accent: #dfa45d;
-      --accent-ink: #1a150e;
-      --accent-dim: rgba(223, 164, 93, 0.14);
-      --warn: #e08d67;
+      /* Serene Nordic Celadon & Mist Paper Palette */
+      --bg: #f2f4f0;
+      --surface: #e6ebe6;
+      --surface-hover: #dfe6df;
+      --stage-top: #e3ebe5;
+      --stage-bottom: #ecf0ec;
 
+      --ink: #162420;
+      --ink-secondary: #495c56;
+      --ink-muted: #5e706a;
+
+      --line: rgba(22, 36, 32, 0.11);
+      --line-strong: rgba(22, 36, 32, 0.20);
+
+      --accent: #215246;
+      --accent-hover: #194238;
+      --accent-wash: rgba(33, 82, 70, 0.12);
+      --accent-edge: rgba(33, 82, 70, 0.30);
+      --accent-contrast: #f5f7f4;
+
+      --warn: #b34e34;
+
+      --font-serif: "Songti SC", "STSong", "Source Han Serif SC", "Noto Serif CJK SC", Georgia, serif;
       --font-sans: "PingFang SC", "Hiragino Sans GB", "Noto Sans CJK SC", "Microsoft YaHei", -apple-system, BlinkMacSystemFont, sans-serif;
-      --font-serif: "Songti SC", "STSong", "Noto Serif CJK SC", Georgia, serif;
 
-      --text-lg: 1rem;       /* 16px - section headings, primary labels */
-      --text-base: 0.875rem; /* 14px - body, controls, lists */
-      --text-sm: 0.8125rem;  /* 13px - secondary hints (never < 13px) */
+      /* Strict 3-size body scale (exempting brand wordmark & primary countdown) */
+      --text-heading: 1.0625rem; /* 17px */
+      --text-body: 0.9375rem;    /* 15px */
+      --text-sm: 0.8125rem;      /* 13px */
 
-      --radius: 12px;
-      --radius-sm: 8px;
+      --radius-lg: 14px;
+      --radius: 10px;
+      --radius-sm: 7px;
       --ease: cubic-bezier(0.22, 1, 0.36, 1);
     }
 
@@ -38,7 +49,7 @@
 
     html {
       background-color: var(--bg);
-      color: var(--text);
+      color: var(--ink);
       font-family: var(--font-sans);
       font-size: 16px;
       line-height: 1.5;
@@ -49,9 +60,20 @@
       margin: 0;
       min-height: 100dvh;
       background-color: var(--bg);
-      background-image: radial-gradient(ellipse 80% 50% at 50% -10%, rgba(223, 164, 93, 0.055), transparent 70%);
-      color: var(--text);
+      color: var(--ink);
       overflow-x: hidden;
+    }
+
+    /* Subtle paper grain */
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 0;
+      opacity: 0.025;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+      background-size: 180px 180px;
     }
 
     button, input, select {
@@ -66,291 +88,502 @@
       outline-offset: 2px;
     }
 
-    /* ======================== Layout Shell ======================== */
+    /* ======================== App Shell & Header ======================== */
     .shell {
+      position: relative;
+      z-index: 1;
       max-width: 1040px;
       margin: 0 auto;
-      padding: 0 20px 56px;
+      padding: 0 16px 48px;
     }
 
-    @media (min-width: 820px) {
+    @media (min-width: 900px) {
       .shell {
         padding: 0 36px 72px;
       }
     }
 
-    /* Header */
     .topbar {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 16px;
-      height: 68px;
+      gap: 12px;
+      height: 58px;
       border-bottom: 1px solid var(--line);
+    }
+
+    @media (min-width: 900px) {
+      .topbar {
+        height: 68px;
+      }
     }
 
     .brand {
       display: flex;
       align-items: baseline;
-      gap: 10px;
+      gap: 12px;
       min-width: 0;
     }
 
-    .brand-name {
+    .brand-wordmark {
       margin: 0;
       font-family: var(--font-serif);
       font-size: 1.5rem;
-      font-weight: 600;
-      letter-spacing: 0.06em;
-      color: var(--text);
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      color: var(--ink);
       line-height: 1;
-      white-space: nowrap;
     }
 
-    .brand-note {
+    .brand-tagline {
       font-size: var(--text-sm);
-      color: var(--text-muted);
+      color: var(--ink-muted);
       white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
     }
 
     @media (max-width: 480px) {
-      .brand-note {
+      .brand-tagline {
         display: none;
       }
     }
 
-    .topbar-actions {
+    .top-actions {
       display: flex;
       align-items: center;
-      gap: 6px;
+      gap: 4px;
       flex-shrink: 0;
     }
 
-    .text-action {
+    .header-action {
       appearance: none;
       border: none;
       background: transparent;
-      color: var(--text-secondary);
-      font-size: var(--text-base);
+      color: var(--ink-secondary);
+      font-size: var(--text-body);
       font-weight: 500;
-      padding: 8px 12px;
+      padding: 7px 11px;
       border-radius: var(--radius-sm);
       cursor: pointer;
       display: inline-flex;
       align-items: center;
       gap: 6px;
-      white-space: nowrap;
-      transition: color 180ms var(--ease), background-color 180ms var(--ease);
+      transition: background-color 160ms var(--ease), color 160ms var(--ease);
     }
 
-    .text-action:hover {
-      color: var(--text);
-      background-color: rgba(235, 229, 217, 0.06);
+    .header-action:hover {
+      background-color: var(--surface);
+      color: var(--ink);
     }
 
-    .text-action.accent {
-      color: var(--accent);
-    }
-
-    .text-action.accent:hover {
-      background-color: var(--accent-dim);
-    }
-
-    .icon {
-      width: 17px;
-      height: 17px;
+    .header-action svg {
+      width: 16px;
+      height: 16px;
       flex-shrink: 0;
-      display: block;
     }
 
-    /* Main Workspace Grid */
-    .workspace {
-      display: grid;
-      grid-template-columns: 1fr;
-      gap: 40px;
-      padding-top: 28px;
-    }
-
-    @media (min-width: 860px) {
-      .workspace {
-        grid-template-columns: 332px 1fr;
-        gap: 56px;
-        padding-top: 36px;
-        align-items: start;
-      }
-    }
-
-    /* ======================== Left Column: Instrument Deck ======================== */
-    .deck {
+    /* ======================== Responsive Spatial Architecture ======================== */
+    /* Mobile-first order: 1. Stage -> 2. Age Tabs -> 3. 2x4 Sound Matrix -> 4. Timer/Volume -> 5. Saved */
+    .layout {
       display: flex;
       flex-direction: column;
-      gap: 28px;
+      gap: 20px;
+      padding-top: 14px;
     }
 
-    @media (min-width: 860px) {
-      .deck {
+    .left-rail,
+    .right-rail {
+      display: contents;
+    }
+
+    .stage-section    { order: 1; }
+    .age-section      { order: 2; }
+    .mixer-section    { order: 3; }
+    .controls-section { order: 4; }
+    .saved-section    { order: 5; }
+
+    @media (min-width: 900px) {
+      .layout {
+        display: grid;
+        grid-template-columns: 348px minmax(0, 1fr);
+        gap: 52px;
+        padding-top: 32px;
+        align-items: start;
+      }
+
+      .left-rail {
+        display: flex;
+        flex-direction: column;
+        gap: 28px;
         position: sticky;
         top: 28px;
       }
+
+      .right-rail {
+        display: flex;
+        flex-direction: column;
+        gap: 34px;
+        min-width: 0;
+      }
+
+      .stage-section,
+      .age-section,
+      .mixer-section,
+      .controls-section,
+      .saved-section {
+        order: initial;
+      }
     }
 
-    .player-panel {
-      background-color: var(--surface);
+    /* ======================== 1. Horizon Timepiece Stage ======================== */
+    .stage {
+      position: relative;
+      overflow: hidden;
+      border-radius: var(--radius-lg);
+      background: linear-gradient(180deg, var(--stage-top) 0%, var(--stage-bottom) 100%);
       border: 1px solid var(--line);
-      border-radius: var(--radius);
-      padding: 28px 24px 24px;
+      padding: 20px 20px 18px;
     }
 
-    .player-top {
+    @media (min-width: 900px) {
+      .stage {
+        padding: 26px 24px 22px;
+      }
+    }
+
+    .mist-canvas {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      width: 100%;
+      height: 86px;
+      pointer-events: none;
+    }
+
+    .stage-main {
+      position: relative;
+      z-index: 1;
       display: flex;
       align-items: flex-start;
       justify-content: space-between;
       gap: 16px;
     }
 
-    .clock-group {
+    .timepiece {
       min-width: 0;
     }
 
     .countdown {
-      font-size: clamp(2.75rem, 6vw, 3.35rem);
-      font-weight: 500;
-      line-height: 1.05;
-      letter-spacing: -0.03em;
-      font-variant-numeric: tabular-nums;
-      color: var(--text);
       margin: 0;
+      font-family: var(--font-serif);
+      font-size: clamp(2.5rem, 8vw, 3.35rem);
+      font-weight: 600;
+      line-height: 1.02;
+      letter-spacing: -0.02em;
+      font-variant-numeric: tabular-nums;
+      color: var(--ink);
     }
 
-    .clock-meta {
-      margin: 6px 0 0;
+    .active-mix-line {
+      margin: 7px 0 0;
+      font-size: var(--text-body);
+      font-weight: 500;
+      color: var(--accent);
+      line-height: 1.4;
+    }
+
+    .fade-status {
+      margin: 3px 0 0;
       font-size: var(--text-sm);
-      color: var(--text-secondary);
-      min-height: 20px;
+      color: var(--ink-muted);
     }
 
-    /* Tactile Primary Play Button */
-    .play-btn {
+    .play-trigger {
       appearance: none;
       width: 60px;
       height: 60px;
       border-radius: 50%;
       border: none;
       background-color: var(--accent);
-      color: var(--accent-ink);
+      color: var(--accent-contrast);
       cursor: pointer;
       display: flex;
       align-items: center;
       justify-content: center;
       flex-shrink: 0;
-      margin-top: 2px;
-      transition: transform 160ms var(--ease), background-color 180ms var(--ease);
+      box-shadow: 0 6px 18px rgba(22, 48, 41, 0.18);
+      transition: transform 160ms var(--ease), background-color 180ms var(--ease), box-shadow 180ms var(--ease);
     }
 
-    .play-btn:hover {
-      background-color: #eab36e;
+    .play-trigger:hover {
+      background-color: var(--accent-hover);
       transform: scale(1.03);
     }
 
-    .play-btn:active {
+    .play-trigger:active {
       transform: scale(0.96);
     }
 
-    .play-btn svg {
-      width: 24px;
-      height: 24px;
+    .play-trigger svg {
+      width: 22px;
+      height: 22px;
       display: block;
     }
 
-    .is-playing .play-btn {
-      background-color: var(--text);
+    .is-playing .play-trigger {
+      background-color: var(--ink);
       color: var(--bg);
     }
 
-    /* Subtle Hairline Waveform */
-    .wave-strip {
+    .stage-progress {
       position: relative;
-      height: 44px;
-      margin: 22px 0 18px;
-      display: flex;
-      align-items: center;
-    }
-
-    .wave-canvas {
-      width: 100%;
-      height: 44px;
-      display: block;
-    }
-
-    /* Timer Progress Line */
-    .progress-track {
+      z-index: 1;
       width: 100%;
       height: 2px;
-      background-color: var(--line);
+      background-color: rgba(22, 36, 32, 0.09);
+      margin-top: 18px;
       overflow: hidden;
-      margin-bottom: 10px;
+      border-radius: 2px;
     }
 
-    .progress-fill {
-      height: 100%;
+    .stage-progress-bar {
       width: 100%;
+      height: 100%;
       background-color: var(--accent);
       transform-origin: left center;
-      transition: transform 350ms linear;
+      transition: transform 320ms linear;
     }
 
-    .player-foot {
+    /* ======================== Section Headers ======================== */
+    .sec-head {
       display: flex;
-      align-items: center;
-      justify-content: space-between;
-      font-size: var(--text-sm);
-      color: var(--text-muted);
-    }
-
-    /* Deck Sub-sections */
-    .deck-block {
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-    }
-
-    .block-head {
-      display: flex;
-      align-items: center;
+      align-items: baseline;
       justify-content: space-between;
       gap: 12px;
+      margin-bottom: 12px;
     }
 
-    .block-title {
+    .sec-head h2 {
       margin: 0;
-      font-size: var(--text-lg);
-      font-weight: 500;
-      color: var(--text);
-      letter-spacing: -0.01em;
+      font-family: var(--font-serif);
+      font-size: var(--text-heading);
+      font-weight: 700;
+      color: var(--ink);
+      letter-spacing: 0.01em;
     }
 
-    .block-value {
+    .sec-meta {
       font-size: var(--text-sm);
-      color: var(--text-secondary);
+      color: var(--ink-muted);
       font-variant-numeric: tabular-nums;
     }
 
-    .inline-link-btn {
+    /* ======================== 2. Age Stage Strip ======================== */
+    .age-strip {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      border-bottom: 1px solid var(--line-strong);
+    }
+
+    .age-tab {
       appearance: none;
       border: none;
       background: transparent;
-      color: var(--accent);
-      font-size: var(--text-sm);
-      font-weight: 500;
-      padding: 4px 0;
+      padding: 8px 4px 11px;
+      text-align: left;
       cursor: pointer;
-      transition: opacity 160ms var(--ease);
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+      color: var(--ink-secondary);
+      transition: color 160ms var(--ease);
     }
 
-    .inline-link-btn:hover {
-      opacity: 0.78;
+    .age-tab::after {
+      content: "";
+      position: absolute;
+      left: 0;
+      right: 8px;
+      bottom: -1px;
+      height: 2px;
+      background-color: var(--accent);
+      transform: scaleX(0);
+      transform-origin: left center;
+      transition: transform 200ms var(--ease);
+    }
+
+    .age-tab:hover {
+      color: var(--ink);
+    }
+
+    .age-tab[aria-selected="true"] {
+      color: var(--ink);
+    }
+
+    .age-tab[aria-selected="true"]::after {
+      transform: scaleX(1);
+    }
+
+    .age-range {
+      font-size: var(--text-body);
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      line-height: 1.25;
+    }
+
+    .age-tab[aria-selected="true"] .age-range {
+      color: var(--accent);
+    }
+
+    .age-stage-name {
+      font-size: var(--text-sm);
+      color: var(--ink-muted);
+      line-height: 1.25;
+    }
+
+    .age-advice {
+      margin: 11px 0 0;
+      font-size: var(--text-body);
+      color: var(--ink-secondary);
+      line-height: 1.6;
+      max-width: 64ch;
+    }
+
+    /* ======================== 3. 2x4 Tactile Sound Fader Matrix ======================== */
+    .pad-matrix {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    @media (min-width: 600px) {
+      .pad-matrix {
+        gap: 12px;
+      }
+    }
+
+    .sound-pad {
+      position: relative;
+      overflow: hidden;
+      border-radius: var(--radius);
+      background-color: rgba(230, 235, 230, 0.55);
+      border: 1px solid rgba(22, 36, 32, 0.08);
+      padding: 11px 13px 9px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 6px;
+      transition: background-color 180ms var(--ease), border-color 180ms var(--ease), box-shadow 180ms var(--ease);
+    }
+
+    .sound-pad:hover {
+      border-color: var(--line-strong);
+      background-color: rgba(230, 235, 230, 0.85);
+    }
+
+    .sound-pad.enabled {
+      background-color: #f8faf8;
+      border-color: rgba(33, 82, 70, 0.36);
+      box-shadow: 0 4px 14px rgba(22, 48, 41, 0.06);
+    }
+
+    /* Soft volume fill wash inside pad (no hard vertical line slicing text) */
+    .pad-fill {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: 0;
+      width: 0%;
+      background: linear-gradient(90deg, rgba(33, 82, 70, 0.13) 0%, rgba(33, 82, 70, 0.07) 100%);
+      pointer-events: none;
+      opacity: 0;
+      transition: width 120ms linear, opacity 180ms var(--ease);
+    }
+
+    .sound-pad.enabled .pad-fill {
+      opacity: 1;
+    }
+
+    .pad-toggle {
+      position: relative;
+      z-index: 1;
+      appearance: none;
+      border: none;
+      background: transparent;
+      padding: 0;
+      width: 100%;
+      text-align: left;
+      cursor: pointer;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .pad-title-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .pad-icon {
+      width: 18px;
+      height: 18px;
+      color: var(--ink-muted);
+      flex-shrink: 0;
+      transition: color 180ms var(--ease);
+    }
+
+    .sound-pad.enabled .pad-icon {
+      color: var(--accent);
+    }
+
+    .pad-name {
+      font-size: var(--text-body);
+      font-weight: 500;
+      color: var(--ink-secondary);
+      line-height: 1.3;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      transition: color 160ms var(--ease);
+    }
+
+    .sound-pad.enabled .pad-name {
+      color: var(--ink);
+      font-weight: 600;
+    }
+
+    .pad-state {
+      font-size: var(--text-sm);
+      color: var(--ink-muted);
+      font-variant-numeric: tabular-nums;
+      line-height: 1.35;
+      flex-shrink: 0;
+    }
+
+    .sound-pad.enabled .pad-state {
+      color: var(--accent);
+      font-weight: 600;
+    }
+
+    .pad-bottom {
+      position: relative;
+      z-index: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .pad-cue {
+      font-size: var(--text-sm);
+      color: var(--ink-muted);
+      line-height: 1.2;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
 
     /* Range Sliders */
@@ -358,7 +591,7 @@
       -webkit-appearance: none;
       appearance: none;
       width: 100%;
-      height: 28px;
+      height: 22px;
       background: transparent;
       cursor: pointer;
       margin: 0;
@@ -366,26 +599,26 @@
     }
 
     input[type="range"]::-webkit-slider-runnable-track {
-      height: 2px;
-      border-radius: 1px;
+      height: 3px;
+      border-radius: 999px;
       background: linear-gradient(
         to right,
         var(--accent) 0%,
         var(--accent) var(--fill),
-        var(--line-strong) var(--fill),
-        var(--line-strong) 100%
+        rgba(22, 36, 32, 0.14) var(--fill),
+        rgba(22, 36, 32, 0.14) 100%
       );
     }
 
     input[type="range"]::-moz-range-track {
-      height: 2px;
-      border-radius: 1px;
-      background: var(--line-strong);
+      height: 3px;
+      border-radius: 999px;
+      background: rgba(22, 36, 32, 0.14);
     }
 
     input[type="range"]::-moz-range-progress {
-      height: 2px;
-      border-radius: 1px;
+      height: 3px;
+      border-radius: 999px;
       background: var(--accent);
     }
 
@@ -395,494 +628,262 @@
       width: 14px;
       height: 14px;
       border-radius: 50%;
-      background-color: var(--text);
-      border: none;
-      margin-top: -6px;
+      background-color: var(--accent);
+      border: 2px solid var(--bg);
+      box-shadow: 0 1px 4px rgba(22, 36, 32, 0.28);
+      margin-top: -5.5px;
       transition: transform 140ms var(--ease), background-color 140ms var(--ease);
     }
 
     input[type="range"]::-webkit-slider-thumb:hover {
-      transform: scale(1.18);
-      background-color: var(--accent);
+      transform: scale(1.15);
     }
 
     input[type="range"]::-moz-range-thumb {
       width: 14px;
       height: 14px;
       border-radius: 50%;
-      background-color: var(--text);
-      border: none;
-      transition: transform 140ms var(--ease), background-color 140ms var(--ease);
+      background-color: var(--accent);
+      border: 2px solid var(--bg);
+      box-shadow: 0 1px 4px rgba(22, 36, 32, 0.28);
     }
 
-    input[type="range"].muted-track::-webkit-slider-runnable-track {
-      background: linear-gradient(
-        to right,
-        rgba(235, 229, 217, 0.28) 0%,
-        rgba(235, 229, 217, 0.28) var(--fill),
-        var(--line) var(--fill),
-        var(--line) 100%
-      );
+    input[type="range"].pad-slider.is-off {
+      opacity: 0.42;
     }
 
-    input[type="range"].muted-track::-webkit-slider-thumb {
-      background-color: var(--text-muted);
+    input[type="range"].pad-slider.is-off::-webkit-slider-runnable-track {
+      background: rgba(22, 36, 32, 0.14);
     }
 
-    .safety-note {
-      margin: 0;
-      font-size: var(--text-sm);
-      color: var(--text-muted);
-      line-height: 1.5;
+    input[type="range"].pad-slider.is-off::-webkit-slider-thumb {
+      width: 10px;
+      height: 10px;
+      margin-top: -3.5px;
+      background-color: #7c8c86;
+      border-width: 1.5px;
+      box-shadow: none;
     }
 
-    .safety-note.warn {
-      color: var(--warn);
+    /* ======================== 4. Timer & Master Volume (Zero Card Box) ======================== */
+    .controls-section {
+      border-top: 1px solid var(--line);
+      padding-top: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 22px;
     }
 
-    /* Connected Segmented Control (Timer) */
-    .segmented {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      border: 1px solid var(--line-strong);
-      border-radius: var(--radius-sm);
-      overflow: hidden;
-    }
-
-    .seg-btn {
-      appearance: none;
-      border: none;
-      background: transparent;
-      color: var(--text-secondary);
-      font-size: var(--text-base);
-      font-weight: 400;
-      padding: 10px 6px;
-      cursor: pointer;
-      border-right: 1px solid var(--line);
-      border-bottom: 1px solid var(--line);
-      font-variant-numeric: tabular-nums;
-      transition: background-color 160ms var(--ease), color 160ms var(--ease);
-    }
-
-    .seg-btn:nth-child(3n) {
-      border-right: none;
-    }
-
-    .seg-btn:nth-child(n+4) {
-      border-bottom: none;
-    }
-
-    .seg-btn:hover {
-      color: var(--text);
-      background-color: rgba(235, 229, 217, 0.04);
-    }
-
-    .seg-btn[aria-pressed="true"] {
-      background-color: var(--surface-raised);
-      color: var(--accent);
-      font-weight: 500;
-    }
-
-    .timer-extras {
+    .control-group {
       display: flex;
       flex-direction: column;
       gap: 10px;
-      padding-top: 4px;
     }
 
-    .extra-row {
+    .inline-btn {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--accent);
+      font-size: var(--text-sm);
+      font-weight: 600;
+      padding: 2px 0;
+      cursor: pointer;
+      transition: opacity 150ms var(--ease);
+    }
+
+    .inline-btn:hover {
+      opacity: 0.72;
+    }
+
+    /* Connected Segmented Timer Bar */
+    .timer-segments {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      border: 1px solid var(--line-strong);
+      border-radius: var(--radius-sm);
+      overflow: hidden;
+      background-color: rgba(255, 255, 255, 0.32);
+    }
+
+    @media (min-width: 900px) {
+      .timer-segments {
+        grid-template-columns: repeat(3, 1fr);
+      }
+    }
+
+    .t-seg {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--ink-secondary);
+      font-size: var(--text-sm);
+      font-weight: 500;
+      padding: 9px 2px;
+      cursor: pointer;
+      border-right: 1px solid var(--line);
+      font-variant-numeric: tabular-nums;
+      transition: background-color 150ms var(--ease), color 150ms var(--ease);
+    }
+
+    .t-seg:last-child {
+      border-right: none;
+    }
+
+    @media (min-width: 900px) {
+      .t-seg {
+        font-size: var(--text-body);
+        border-bottom: 1px solid var(--line);
+      }
+      .t-seg:nth-child(3n) {
+        border-right: none;
+      }
+      .t-seg:nth-child(n+4) {
+        border-bottom: none;
+      }
+    }
+
+    .t-seg:hover {
+      background-color: var(--surface);
+      color: var(--ink);
+    }
+
+    .t-seg[aria-pressed="true"] {
+      background-color: var(--accent);
+      color: var(--accent-contrast);
+      font-weight: 600;
+    }
+
+    .timer-subrows {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 10px;
+      flex-wrap: wrap;
+      gap: 10px 16px;
+      padding-top: 2px;
       font-size: var(--text-sm);
-      color: var(--text-secondary);
+      color: var(--ink-secondary);
     }
 
-    .custom-timer-group {
+    .sub-pair {
       display: inline-flex;
       align-items: center;
       gap: 8px;
     }
 
-    .field {
-      background-color: transparent;
+    .line-input {
+      background: transparent;
       border: none;
       border-bottom: 1px solid var(--line-strong);
-      color: var(--text);
-      font-size: var(--text-base);
-      padding: 6px 2px;
+      color: var(--ink);
+      font-size: var(--text-body);
+      padding: 4px 2px;
       border-radius: 0;
       outline: none;
       transition: border-color 160ms var(--ease);
     }
 
-    .field:focus {
+    .line-input:focus {
       border-bottom-color: var(--accent);
     }
 
-    .field::placeholder {
-      color: var(--text-muted);
+    .line-input::placeholder {
+      color: var(--ink-muted);
     }
 
-    .field-num {
-      width: 64px;
+    .num-input {
+      width: 52px;
       text-align: center;
       font-variant-numeric: tabular-nums;
     }
 
-    .quiet-select {
-      -webkit-appearance: none;
-      -moz-appearance: none;
-      appearance: none;
-      background-color: transparent;
+    .native-select {
+      background: transparent;
       border: none;
       border-bottom: 1px solid var(--line-strong);
-      color: var(--text);
+      color: var(--ink);
       font-size: var(--text-sm);
-      padding: 4px 20px 4px 2px;
+      padding: 4px 2px;
       border-radius: 0;
       cursor: pointer;
-      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23a59e91' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
-      background-repeat: no-repeat;
-      background-position: right 2px center;
     }
 
-    .quiet-select::-ms-expand {
-      display: none;
-    }
-
-    .quiet-select option {
-      background-color: var(--surface-raised);
-      color: var(--text);
-    }
-
-    .divider {
-      height: 1px;
-      background-color: var(--line);
-      border: none;
+    .safety-caption {
       margin: 0;
+      font-size: var(--text-sm);
+      color: var(--ink-muted);
+      line-height: 1.5;
     }
 
-    /* ======================== Right Column: Presets + Console ======================== */
-    .main-stack {
-      display: flex;
-      flex-direction: column;
-      gap: 40px;
-      min-width: 0;
+    .safety-caption.warn {
+      color: var(--warn);
+      font-weight: 500;
     }
 
-    /* Age Presets as clean underline tabs */
-    .section-head {
+    /* ======================== 5. Saved Mixes Ledger ======================== */
+    .saved-section {
+      border-top: 1px solid var(--line);
+      padding-top: 20px;
+    }
+
+    .save-bar {
       display: flex;
-      align-items: baseline;
-      justify-content: space-between;
+      align-items: center;
       gap: 12px;
       margin-bottom: 14px;
     }
 
-    .section-head h2 {
-      margin: 0;
-      font-size: var(--text-lg);
-      font-weight: 500;
-      color: var(--text);
-      letter-spacing: -0.01em;
-    }
-
-    .section-note {
-      font-size: var(--text-sm);
-      color: var(--text-muted);
-      font-variant-numeric: tabular-nums;
-    }
-
-    .age-tabs {
-      display: grid;
-      grid-template-columns: repeat(2, 1fr);
-      border-bottom: 1px solid var(--line);
-      gap: 0 20px;
-    }
-
-    @media (min-width: 600px) {
-      .age-tabs {
-        display: flex;
-        gap: 24px;
-      }
-    }
-
-    .age-tab {
-      appearance: none;
-      border: none;
-      background: transparent;
-      text-align: left;
-      padding: 10px 0 14px;
-      cursor: pointer;
-      position: relative;
-      color: var(--text-secondary);
-      transition: color 180ms var(--ease);
-      display: flex;
-      flex-direction: column;
-      gap: 2px;
-    }
-
-    .age-tab::after {
-      content: "";
-      position: absolute;
-      left: 0;
-      right: 0;
-      bottom: -1px;
-      height: 2px;
-      background-color: var(--accent);
-      transform: scaleX(0);
-      transform-origin: left center;
-      transition: transform 220ms var(--ease);
-    }
-
-    .age-tab:hover {
-      color: var(--text);
-    }
-
-    .age-tab[aria-selected="true"] {
-      color: var(--text);
-    }
-
-    .age-tab[aria-selected="true"]::after {
-      transform: scaleX(1);
-    }
-
-    .age-tab-range {
-      font-size: var(--text-base);
-      font-weight: 500;
-      font-variant-numeric: tabular-nums;
-    }
-
-    .age-tab[aria-selected="true"] .age-tab-range {
-      color: var(--accent);
-    }
-
-    .age-tab-label {
-      font-size: var(--text-sm);
-      color: var(--text-muted);
-    }
-
-    .age-detail {
-      margin: 14px 0 0;
-      font-size: var(--text-base);
-      color: var(--text-secondary);
-      line-height: 1.65;
-      max-width: 62ch;
-    }
-
-    /* Mixer Track Console */
-    .mixer-list {
-      border-top: 1px solid var(--line);
-    }
-
-    .track-row {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) auto;
-      grid-template-areas:
-        "meta toggle"
-        "slider slider";
-      align-items: center;
-      gap: 4px 16px;
-      padding: 15px 0;
-      border-bottom: 1px solid var(--line);
-      transition: opacity 180ms var(--ease);
-    }
-
-    @media (min-width: 580px) {
-      .track-row {
-        grid-template-columns: minmax(175px, 210px) 1fr 44px 40px;
-        grid-template-areas: "meta slider pct toggle";
-        gap: 0 18px;
-        padding: 16px 0;
-      }
-    }
-
-    .track-meta-btn {
-      grid-area: meta;
-      appearance: none;
-      border: none;
-      background: transparent;
-      padding: 0;
-      text-align: left;
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      cursor: pointer;
-      min-width: 0;
-    }
-
-    .track-icon {
-      width: 20px;
-      height: 20px;
-      color: var(--text-muted);
-      flex-shrink: 0;
-      transition: color 180ms var(--ease);
-    }
-
-    .track-row.enabled .track-icon {
-      color: var(--accent);
-    }
-
-    .track-text {
-      min-width: 0;
-    }
-
-    .track-name {
-      font-size: var(--text-base);
-      font-weight: 500;
-      color: var(--text-secondary);
-      line-height: 1.3;
-      transition: color 180ms var(--ease);
-    }
-
-    .track-row.enabled .track-name {
-      color: var(--text);
-    }
-
-    .track-desc {
-      font-size: var(--text-sm);
-      color: var(--text-muted);
-      line-height: 1.35;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-
-    .track-slider-wrap {
-      grid-area: slider;
-      display: flex;
-      align-items: center;
-      gap: 12px;
-    }
-
-    .track-pct {
-      grid-area: pct;
-      font-size: var(--text-sm);
-      color: var(--text-muted);
-      font-variant-numeric: tabular-nums;
-      text-align: right;
-      min-width: 38px;
-      transition: color 180ms var(--ease);
-    }
-
-    .track-row.enabled .track-pct {
-      color: var(--text-secondary);
-    }
-
-    @media (max-width: 579px) {
-      .track-pct {
-        display: none;
-      }
-      .track-slider-wrap::after {
-        content: attr(data-pct);
-        font-size: var(--text-sm);
-        color: var(--text-muted);
-        font-variant-numeric: tabular-nums;
-        min-width: 36px;
-        text-align: right;
-      }
-      .track-row.enabled .track-slider-wrap::after {
-        color: var(--text-secondary);
-      }
-    }
-
-    /* Minimal Tactile Switch */
-    .switch {
-      grid-area: toggle;
-      position: relative;
-      width: 38px;
-      height: 22px;
-      border-radius: 999px;
-      border: 1px solid var(--line-strong);
-      background-color: transparent;
-      padding: 0;
-      cursor: pointer;
-      flex-shrink: 0;
-      transition: background-color 180ms var(--ease), border-color 180ms var(--ease);
-    }
-
-    .switch::after {
-      content: "";
-      position: absolute;
-      top: 3px;
-      left: 3px;
-      width: 14px;
-      height: 14px;
-      border-radius: 50%;
-      background-color: var(--text-muted);
-      transition: transform 180ms var(--ease), background-color 180ms var(--ease);
-    }
-
-    .switch[aria-checked="true"] {
-      background-color: var(--accent);
-      border-color: var(--accent);
-    }
-
-    .switch[aria-checked="true"]::after {
-      transform: translateX(16px);
-      background-color: var(--accent-ink);
-    }
-
-    /* Saved Presets */
-    .save-row {
-      display: flex;
-      align-items: center;
-      gap: 14px;
-      margin-bottom: 16px;
-    }
-
-    .save-row .field {
+    .save-bar .line-input {
       flex: 1;
       min-width: 0;
     }
 
-    .outline-btn {
+    .save-action-btn {
       appearance: none;
       border: 1px solid var(--line-strong);
-      background: transparent;
-      color: var(--text);
-      font-size: var(--text-base);
+      background-color: transparent;
+      color: var(--ink);
+      font-size: var(--text-body);
       font-weight: 500;
-      padding: 7px 14px;
+      padding: 6px 15px;
       border-radius: var(--radius-sm);
       cursor: pointer;
       white-space: nowrap;
-      transition: border-color 160ms var(--ease), color 160ms var(--ease), background-color 160ms var(--ease);
+      transition: background-color 160ms var(--ease), border-color 160ms var(--ease), color 160ms var(--ease);
     }
 
-    .outline-btn:hover {
+    .save-action-btn:hover {
       border-color: var(--accent);
-      color: var(--accent);
+      background-color: var(--accent);
+      color: var(--accent-contrast);
     }
 
-    .saved-list {
+    .saved-ledger {
       display: flex;
       flex-direction: column;
       border-top: 1px solid var(--line);
     }
 
-    .saved-list.empty {
+    .saved-ledger.empty {
       border-top: none;
     }
 
     .saved-empty {
       margin: 0;
       font-size: var(--text-sm);
-      color: var(--text-muted);
+      color: var(--ink-muted);
     }
 
-    .saved-item {
+    .saved-row {
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 12px;
-      padding: 11px 0;
+      padding: 10px 0;
       border-bottom: 1px solid var(--line);
     }
 
-    .saved-load {
+    .saved-apply {
       appearance: none;
       border: none;
       background: transparent;
@@ -894,48 +895,49 @@
       gap: 10px;
       min-width: 0;
       flex: 1;
-      color: var(--text);
-      font-size: var(--text-base);
-      transition: color 160ms var(--ease);
+      font-size: var(--text-body);
+      color: var(--ink);
+      transition: color 150ms var(--ease);
     }
 
-    .saved-load:hover {
+    .saved-apply:hover {
       color: var(--accent);
     }
 
-    .saved-meta {
+    .saved-info {
       font-size: var(--text-sm);
-      color: var(--text-muted);
+      color: var(--ink-muted);
       font-variant-numeric: tabular-nums;
       white-space: nowrap;
     }
 
-    .saved-del {
+    .saved-remove {
       appearance: none;
       border: none;
       background: transparent;
-      color: var(--text-muted);
+      color: var(--ink-muted);
       font-size: var(--text-sm);
       padding: 4px 6px;
       cursor: pointer;
-      transition: color 160ms var(--ease);
+      transition: color 150ms var(--ease);
     }
 
-    .saved-del:hover {
+    .saved-remove:hover {
       color: var(--warn);
     }
 
-    /* ======================== Night Light Overlay ======================== */
+    /* ======================== True Darkroom Night Light Overlay ======================== */
     .nightlight {
       position: fixed;
       inset: 0;
       z-index: 900;
-      background-color: #060403;
+      background-color: #070504;
+      color: #f4cca0;
       display: none;
       flex-direction: column;
       align-items: center;
       justify-content: space-between;
-      padding: 56px 24px 52px;
+      padding: 60px 24px 52px;
       user-select: none;
       -webkit-user-select: none;
     }
@@ -948,7 +950,7 @@
       position: absolute;
       inset: 0;
       pointer-events: none;
-      background: radial-gradient(circle at 50% 42%, rgba(224, 146, 70, 0.44) 0%, rgba(128, 60, 18, 0.16) 44%, rgba(6, 4, 3, 0.96) 78%);
+      background: radial-gradient(circle at 50% 42%, rgba(230, 152, 74, 0.46) 0%, rgba(136, 64, 18, 0.18) 44%, rgba(7, 5, 4, 0.96) 78%);
       transition: opacity 220ms var(--ease);
     }
 
@@ -968,26 +970,26 @@
     }
 
     .nl-clock {
-      font-size: clamp(3rem, 11vw, 4.5rem);
-      font-weight: 400;
-      color: rgba(244, 198, 138, 0.86);
+      font-family: var(--font-serif);
+      font-size: clamp(3.2rem, 12vw, 4.8rem);
+      font-weight: 500;
+      color: rgba(246, 204, 148, 0.90);
       font-variant-numeric: tabular-nums;
-      letter-spacing: -0.02em;
       line-height: 1.05;
-      margin: 8px 0;
+      margin: 10px 0;
     }
 
     .nl-caption {
-      font-size: var(--text-base);
-      color: rgba(244, 198, 138, 0.70);
       margin: 0;
+      font-size: var(--text-body);
+      color: rgba(246, 204, 148, 0.72);
     }
 
     .nl-bottom {
       position: relative;
       z-index: 2;
       width: 100%;
-      max-width: 320px;
+      max-width: 310px;
       display: flex;
       flex-direction: column;
       gap: 20px;
@@ -1000,38 +1002,39 @@
       align-items: center;
       gap: 12px;
       font-size: var(--text-sm);
-      color: rgba(244, 198, 138, 0.68);
+      color: rgba(246, 204, 148, 0.75);
     }
 
     .nl-dim-row input[type="range"]::-webkit-slider-runnable-track {
       background: linear-gradient(
         to right,
-        rgba(244, 184, 112, 0.65) 0%,
-        rgba(244, 184, 112, 0.65) var(--fill),
-        rgba(244, 184, 112, 0.18) var(--fill),
-        rgba(244, 184, 112, 0.18) 100%
+        rgba(244, 186, 114, 0.78) 0%,
+        rgba(244, 186, 114, 0.78) var(--fill),
+        rgba(244, 186, 114, 0.20) var(--fill),
+        rgba(244, 186, 114, 0.20) 100%
       );
     }
 
     .nl-dim-row input[type="range"]::-webkit-slider-thumb {
-      background-color: rgba(244, 198, 138, 0.9);
+      background-color: #f6ce98;
+      border-color: #1f1209;
     }
 
     .nl-breathe-btn {
       appearance: none;
       border: none;
       background: transparent;
-      color: rgba(244, 198, 138, 0.78);
-      font-size: var(--text-base);
-      padding: 6px 12px;
+      color: rgba(246, 204, 148, 0.84);
+      font-size: var(--text-body);
+      padding: 5px 10px;
       cursor: pointer;
-      border-bottom: 1px solid rgba(244, 184, 112, 0.30);
-      transition: color 180ms var(--ease), border-color 180ms var(--ease);
+      border-bottom: 1px solid rgba(244, 186, 114, 0.34);
+      transition: color 160ms var(--ease), border-color 160ms var(--ease);
     }
 
     .nl-breathe-btn:hover {
-      color: rgba(255, 220, 172, 0.96);
-      border-bottom-color: rgba(244, 184, 112, 0.65);
+      color: rgba(255, 224, 180, 0.98);
+      border-bottom-color: rgba(244, 186, 114, 0.7);
     }
 
     .unlock-btn {
@@ -1040,10 +1043,10 @@
       width: 100%;
       padding: 13px 18px;
       border-radius: 999px;
-      border: 1px solid rgba(244, 184, 112, 0.32);
-      background-color: rgba(26, 16, 10, 0.72);
-      color: rgba(244, 206, 152, 0.90);
-      font-size: var(--text-base);
+      border: 1px solid rgba(244, 186, 114, 0.34);
+      background-color: rgba(28, 17, 10, 0.74);
+      color: rgba(246, 210, 158, 0.92);
+      font-size: var(--text-body);
       font-weight: 500;
       cursor: pointer;
     }
@@ -1054,7 +1057,7 @@
       top: 0;
       bottom: 0;
       width: 0%;
-      background-color: rgba(244, 184, 112, 0.28);
+      background-color: rgba(244, 186, 114, 0.30);
       pointer-events: none;
     }
 
@@ -1066,18 +1069,18 @@
     /* Toast */
     .toast {
       position: fixed;
-      bottom: 24px;
+      bottom: 22px;
       left: 50%;
       transform: translateX(-50%) translateY(10px);
-      background-color: var(--surface-raised);
-      border: 1px solid var(--line-strong);
-      color: var(--text);
-      padding: 10px 18px;
+      background-color: var(--ink);
+      color: var(--bg);
+      padding: 9px 18px;
       border-radius: var(--radius-sm);
-      font-size: var(--text-base);
+      font-size: var(--text-sm);
+      box-shadow: 0 10px 26px rgba(22, 36, 32, 0.22);
       opacity: 0;
       pointer-events: none;
-      transition: opacity 200ms var(--ease), transform 200ms var(--ease);
+      transition: opacity 180ms var(--ease), transform 180ms var(--ease);
       z-index: 1000;
       white-space: nowrap;
     }
@@ -1087,7 +1090,6 @@
       transform: translateX(-50%) translateY(0);
     }
 
-    /* Reduced Motion */
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after {
         animation-duration: 0.01ms !important;
@@ -1104,18 +1106,18 @@
   <div class="shell" id="appRoot">
     <header class="topbar">
       <div class="brand">
-        <h1 class="brand-name">小眠</h1>
-        <span class="brand-note">婴儿床头白噪音与摇篮曲</span>
+        <h1 class="brand-wordmark">小眠</h1>
+        <span class="brand-tagline">婴儿白噪音与摇篮曲</span>
       </div>
-      <div class="topbar-actions">
-        <button type="button" class="text-action accent" id="openNightLightBtn">
-          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <div class="top-actions">
+        <button type="button" class="header-action" id="openNightLightBtn">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>
           </svg>
           <span>夜灯</span>
         </button>
-        <button type="button" class="text-action" id="resetDefaultBtn">
-          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <button type="button" class="header-action" id="resetDefaultBtn">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M3 12a9 9 0 1 0 3-6.7L3 8"/>
             <path d="M3 3v5h5"/>
           </svg>
@@ -1124,128 +1126,112 @@
       </div>
     </header>
 
-    <main class="workspace">
-      <!-- Left Column: Instrument Deck -->
-      <section class="deck" aria-label="播放与定时控制">
-        <div class="player-panel">
-          <div class="player-top">
-            <div class="clock-group">
+    <main class="layout">
+      <!-- Left Rail on Desktop; Stage #1 & Controls #4 on Mobile -->
+      <div class="left-rail">
+        <section class="stage stage-section" aria-label="播放状态与倒计时">
+          <canvas class="mist-canvas" id="waveCanvas" width="640" height="172" aria-hidden="true"></canvas>
+          <div class="stage-main">
+            <div class="timepiece">
               <div class="countdown" id="countdownDisplay" aria-live="off">45:00</div>
-              <p class="clock-meta" id="playStatusText">已暂停，空格键也可开始</p>
+              <p class="active-mix-line" id="nowPlayingMix">子宫心跳 · 布朗噪音 · 轻柔嘘声</p>
+              <p class="fade-status" id="countdownSub">停止前 60 秒柔和渐弱</p>
             </div>
-            <button type="button" class="play-btn" id="playToggleBtn" aria-label="开始播放">
+            <button type="button" class="play-trigger" id="playToggleBtn" aria-label="开始播放">
               <span id="playIcon" aria-hidden="true"></span>
             </button>
           </div>
-
-          <div class="wave-strip" aria-hidden="true">
-            <canvas class="wave-canvas" id="waveCanvas" width="560" height="88"></canvas>
+          <div class="stage-progress" aria-hidden="true">
+            <div class="stage-progress-bar" id="timerProgressBar"></div>
           </div>
+        </section>
 
-          <div class="progress-track" aria-hidden="true">
-            <div class="progress-fill" id="timerProgressBar"></div>
-          </div>
+        <section class="controls-section" aria-label="定时与主音量">
+          <div class="control-group">
+            <div class="sec-head" style="margin-bottom:2px">
+              <h2>定时与音量</h2>
+              <button type="button" class="inline-btn" id="extendTimerBtn">+10 分钟</button>
+            </div>
 
-          <div class="player-foot">
-            <span id="countdownSub">停止前 60 秒渐弱</span>
-            <span id="activeTrackSummary">3 音轨</span>
-          </div>
-        </div>
+            <div class="timer-segments" id="timerChipGrid" role="group" aria-label="定时时长">
+              <button type="button" class="t-seg" data-min="15" aria-pressed="false">15分</button>
+              <button type="button" class="t-seg" data-min="30" aria-pressed="false">30分</button>
+              <button type="button" class="t-seg" data-min="45" aria-pressed="true">45分</button>
+              <button type="button" class="t-seg" data-min="60" aria-pressed="false">60分</button>
+              <button type="button" class="t-seg" data-min="90" aria-pressed="false">90分</button>
+              <button type="button" class="t-seg" data-min="0" aria-pressed="false">持续</button>
+            </div>
 
-        <!-- Master Volume -->
-        <div class="deck-block">
-          <div class="block-head">
-            <h2 class="block-title">主音量</h2>
-            <span class="block-value" id="masterVolText">55%</span>
-          </div>
-          <input type="range" id="masterVolSlider" min="0" max="100" value="55" aria-label="主音量" />
-          <p class="safety-note" id="volumeSafetyNote">建议将设备放在距婴儿床 1-2 米处，音量温和如轻声交谈。</p>
-        </div>
-
-        <hr class="divider" />
-
-        <!-- Timer -->
-        <div class="deck-block">
-          <div class="block-head">
-            <h2 class="block-title">定时停止</h2>
-            <button type="button" class="inline-link-btn" id="extendTimerBtn">+10 分钟</button>
-          </div>
-
-          <div class="segmented" id="timerChipGrid" role="group" aria-label="定时时长">
-            <button type="button" class="seg-btn" data-min="15" aria-pressed="false">15 分钟</button>
-            <button type="button" class="seg-btn" data-min="30" aria-pressed="false">30 分钟</button>
-            <button type="button" class="seg-btn" data-min="45" aria-pressed="true">45 分钟</button>
-            <button type="button" class="seg-btn" data-min="60" aria-pressed="false">60 分钟</button>
-            <button type="button" class="seg-btn" data-min="90" aria-pressed="false">90 分钟</button>
-            <button type="button" class="seg-btn" data-min="0" aria-pressed="false">持续</button>
-          </div>
-
-          <div class="timer-extras">
-            <div class="extra-row">
-              <label for="customMinInput">自定义时长</label>
-              <div class="custom-timer-group">
-                <input type="number" id="customMinInput" class="field field-num" min="1" max="240" placeholder="分钟" />
-                <button type="button" class="inline-link-btn" id="applyCustomTimerBtn">应用</button>
+            <div class="timer-subrows">
+              <div class="sub-pair">
+                <label for="customMinInput">自定义</label>
+                <input type="number" id="customMinInput" class="line-input num-input" min="1" max="240" placeholder="分钟" />
+                <button type="button" class="inline-btn" id="applyCustomTimerBtn">确定</button>
+              </div>
+              <div class="sub-pair">
+                <label for="fadeSelect">淡出</label>
+                <select id="fadeSelect" class="native-select">
+                  <option value="15">末 15 秒</option>
+                  <option value="30">末 30 秒</option>
+                  <option value="60" selected>末 60 秒</option>
+                  <option value="120">末 120 秒</option>
+                </select>
               </div>
             </div>
+          </div>
 
-            <div class="extra-row">
-              <label for="fadeSelect">防惊醒淡出</label>
-              <select id="fadeSelect" class="quiet-select">
-                <option value="15">最后 15 秒</option>
-                <option value="30">最后 30 秒</option>
-                <option value="60" selected>最后 60 秒</option>
-                <option value="120">最后 120 秒</option>
-              </select>
+          <div class="control-group">
+            <div class="sec-head" style="margin-bottom:0">
+              <span style="font-size:var(--text-body);font-weight:600;color:var(--ink)">主音量</span>
+              <span class="sec-meta" id="masterVolText">55%</span>
             </div>
+            <input type="range" id="masterVolSlider" min="0" max="100" value="55" aria-label="主音量" />
+            <p class="safety-caption" id="volumeSafetyNote">建议将手机或音箱放在距婴儿床 1 到 2 米处，音量如轻声细语。</p>
           </div>
-        </div>
-      </section>
+        </section>
+      </div>
 
-      <!-- Right Column: Presets + Mixer + Saved -->
-      <div class="main-stack">
-        <!-- Age Presets -->
-        <section aria-label="按年龄预设">
-          <div class="section-head">
-            <h2>年龄预设</h2>
-            <span class="section-note">切换时自动匹配混音与定时</span>
+      <!-- Right Rail on Desktop; Age #2, Sound Matrix #3 & Saved #5 on Mobile -->
+      <div class="right-rail">
+        <section class="age-section" aria-label="按月龄调音">
+          <div class="sec-head">
+            <h2>按月龄调音</h2>
+            <span class="sec-meta">切换即匹配混音与时长</span>
           </div>
-          <div class="age-tabs" id="ageGrid" role="tablist" aria-label="宝宝年龄段"></div>
-          <p class="age-detail" id="ageTipBanner"></p>
+          <div class="age-strip" id="ageGrid" role="tablist" aria-label="宝宝月龄段"></div>
+          <p class="age-advice" id="ageTipBanner"></p>
         </section>
 
-        <!-- Multi-Track Mixer -->
-        <section aria-label="音轨混音">
-          <div class="section-head">
-            <h2>音轨混音</h2>
-            <span class="section-note" id="activeTrackCount">已开 3 / 8</span>
+        <section class="mixer-section" aria-label="八轨声景">
+          <div class="sec-head">
+            <h2>八轨声景</h2>
+            <span class="sec-meta" id="activeTrackCount">点按开关 · 滑动调音（3 / 8）</span>
           </div>
-          <div class="mixer-list" id="tracksGrid"></div>
+          <div class="pad-matrix" id="tracksGrid"></div>
         </section>
 
-        <!-- Saved Mixes -->
-        <section aria-label="收藏组合">
-          <div class="section-head">
-            <h2>收藏组合</h2>
-            <span class="section-note">存于当前浏览器</span>
+        <section class="saved-section" aria-label="常用收藏">
+          <div class="sec-head">
+            <h2>常用收藏</h2>
+            <span class="sec-meta">保存在本机</span>
           </div>
-          <div class="save-row">
-            <input type="text" id="presetNameInput" class="field" maxlength="24" placeholder="命名当前组合，如午睡雨声" />
-            <button type="button" class="outline-btn" id="savePresetBtn">保存</button>
+          <div class="save-bar">
+            <input type="text" id="presetNameInput" class="line-input" maxlength="24" placeholder="记录当前混音组合，如午睡细雨" />
+            <button type="button" class="save-action-btn" id="savePresetBtn">收藏</button>
           </div>
-          <div class="saved-list" id="savedPresetsRow"></div>
+          <div class="saved-ledger" id="savedPresetsRow"></div>
         </section>
       </div>
     </main>
   </div>
 
-  <!-- Night Light & Lock Screen Overlay -->
+  <!-- Darkroom Night Light Overlay -->
   <div class="nightlight" id="nightLightOverlay" aria-hidden="true">
     <div class="nl-glow" id="nightLightGlow"></div>
     <div class="nl-top">
       <p class="nl-caption" id="nlStatusLabel">夜灯防误触已开启</p>
       <div class="nl-clock" id="nlTimeDisplay">45:00</div>
-      <p class="nl-caption" id="nlAgeLabel">0-3 个月 · 新生儿期</p>
+      <p class="nl-caption" id="nlAgeLabel">0-3月 · 新生儿</p>
     </div>
 
     <div class="nl-bottom">
@@ -1257,7 +1243,7 @@
       <button type="button" class="nl-breathe-btn" id="nlBreatheToggleBtn">呼吸微光：开</button>
       <button type="button" class="unlock-btn" id="unlockHoldBtn">
         <div class="unlock-fill" id="unlockFill"></div>
-        <span class="unlock-text">长按 1 秒退出夜灯</span>
+        <span class="unlock-text">长按 1 秒返回界面</span>
       </button>
     </div>
   </div>
@@ -1268,66 +1254,66 @@
     (function () {
       'use strict';
 
-      /* ======================== Icons (Uniform 1.6px monoline SVG) ======================== */
-      const PLAY_SVG = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l11-6.5L8 5.5z"/></svg>';
-      const PAUSE_SVG = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="7" y="5" width="3.5" height="14" rx="1"/><rect x="13.5" y="5" width="3.5" height="14" rx="1"/></svg>';
+      /* ======================== Monoline Icons (No Box Cages) ======================== */
+      const PLAY_SVG = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8.5 5.8v12.4l10.4-6.2-10.4-6.2z"/></svg>';
+      const PAUSE_SVG = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="7" y="5.5" width="3.4" height="13" rx="1"/><rect x="13.6" y="5.5" width="3.4" height="13" rx="1"/></svg>';
 
       const TRACK_ICONS = {
-        womb: '<svg class="track-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h4l2-5 4 10 2.5-5H21"/></svg>',
-        brown: '<svg class="track-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M3 14c2.5-4 5.5-4 8 0s5.5 4 8 0 2-2 2-2"/><path d="M3 9c2.5-3 5.5-3 8 0s5.5 3 8 0" opacity="0.55"/></svg>',
-        pink: '<svg class="track-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M4 12h16"/><path d="M7 8h10"/><path d="M6 16h12"/></svg>',
-        shush: '<svg class="track-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M3 12h3"/><path d="M9 12c1.5-3.5 3.5-3.5 5 0s3.5 3.5 5 0"/><path d="M18 12h3" opacity="0.4"/></svg>',
-        rain: '<svg class="track-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M8 6l-1 4"/><path d="M14 5l-1 4"/><path d="M19 8l-1 4"/><path d="M6 15l-1 4"/><path d="M12 13l-1 4"/><path d="M17 16l-1 3"/></svg>',
-        ocean: '<svg class="track-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M2 10c2.2 0 2.8-2 5-2s2.8 2 5 2 2.8-2 5-2 2.8 2 5 2"/><path d="M2 16c2.2 0 2.8-2 5-2s2.8 2 5 2 2.8-2 5-2 2.8 2 5 2"/></svg>',
-        musicbox: '<svg class="track-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l10-2v13"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/></svg>',
-        lullaby: '<svg class="track-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M8 6v7"/><path d="M12 6v7"/><path d="M16 6v7"/></svg>'
+        womb: '<svg class="pad-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h4l2-5 4 10 2.5-5H21"/></svg>',
+        brown: '<svg class="pad-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" aria-hidden="true"><path d="M3 14c2.5-4 5.5-4 8 0s5.5 4 8 0 2-2 2-2"/><path d="M3 9c2.5-3 5.5-3 8 0s5.5 3 8 0" opacity="0.5"/></svg>',
+        pink: '<svg class="pad-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" aria-hidden="true"><path d="M4 12h16"/><path d="M7 8h10"/><path d="M6 16h12"/></svg>',
+        shush: '<svg class="pad-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" aria-hidden="true"><path d="M3 12h3"/><path d="M9 12c1.5-3.5 3.5-3.5 5 0s3.5 3.5 5 0"/><path d="M18 12h3" opacity="0.45"/></svg>',
+        rain: '<svg class="pad-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" aria-hidden="true"><path d="M8 6l-1 4"/><path d="M14 5l-1 4"/><path d="M19 8l-1 4"/><path d="M6 15l-1 4"/><path d="M12 13l-1 4"/><path d="M17 16l-1 3"/></svg>',
+        ocean: '<svg class="pad-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" aria-hidden="true"><path d="M2 10c2.2 0 2.8-2 5-2s2.8 2 5 2 2.8-2 5-2 2.8 2 5 2"/><path d="M2 16c2.2 0 2.8-2 5-2s2.8 2 5 2 2.8-2 5-2 2.8 2 5 2"/></svg>',
+        musicbox: '<svg class="pad-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l10-2v13"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/></svg>',
+        lullaby: '<svg class="pad-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M8 6v7"/><path d="M12 6v7"/><path d="M16 6v7"/></svg>'
       };
 
       /* ======================== Data Definitions ======================== */
       const AGE_PRESETS = [
         {
           id: '0-3m',
-          range: '0-3 个月',
-          tag: '新生儿期',
+          range: '0-3月',
+          tag: '新生儿',
           defaultMinutes: 45,
-          tip: '刚离开子宫的新生儿更习惯低沉、连续的节律声。心跳声配合低频布朗噪音和轻柔嘘嘘声，能帮宝宝在惊跳反射或哭闹时慢慢安静下来。',
+          tip: '初生婴儿熟悉低沉连续的节律，心跳配合布朗低频与轻柔嘘声，能缓解惊跳反射与哭闹。',
           mix: { womb: 0.68, brown: 0.52, shush: 0.34 }
         },
         {
           id: '3-6m',
-          range: '3-6 个月',
-          tag: '规律建立期',
+          range: '3-6月',
+          tag: '接觉期',
           defaultMinutes: 45,
-          tip: '这个阶段对环境声响更敏感。粉红噪音和稳定雨声形成一层柔和的底噪，遮住关门和脚步等突发声音，有助于顺利接觉。',
+          tip: '对环境声响逐渐敏锐，粉红噪音与细雨铺成平缓底噪，遮挡关门与脚步声，帮助顺利接觉。',
           mix: { pink: 0.50, rain: 0.58, ocean: 0.25 }
         },
         {
           id: '6-12m',
-          range: '6-12 个月',
-          tag: '睡前仪式期',
+          range: '6-12月',
+          tag: '仪式期',
           defaultMinutes: 30,
-          tip: '适合建立固定的睡前程序。慢速八音盒配合轻轻的海浪潮汐，在 30 分钟后渐弱停止，让宝宝逐步熟悉准备入睡的节奏。',
+          tip: '适合建立固定睡前信号，慢速八音盒伴随轻缓海浪，30 分钟后渐弱静音，培养入睡节奏。',
           mix: { musicbox: 0.62, ocean: 0.36, pink: 0.20 }
         },
         {
           id: '1-3y',
-          range: '1-3 岁',
-          tag: '幼儿安眠期',
+          range: '1-3岁',
+          tag: '安眠期',
           defaultMinutes: 30,
-          tip: '幼儿睡前思绪容易活跃。舒缓的摇篮曲加上窗外夜雨，能帮他们平复白天的兴奋情绪，在柔和淡出中自主入睡。',
+          tip: '睡前思绪容易活跃，温暖摇篮曲与窗外夜雨帮助平复白天兴奋感，在柔和淡出中自主入睡。',
           mix: { lullaby: 0.66, rain: 0.34 }
         }
       ];
 
       const TRACKS = [
-        { id: 'womb', name: '子宫心跳', meta: '68 BPM 低频安心搏动', defaultVol: 0.65 },
-        { id: 'brown', name: '布朗噪音', meta: '深沉低频，无刺耳高频', defaultVol: 0.52 },
-        { id: 'pink', name: '粉红噪音', meta: '自然均衡，遮蔽突发声响', defaultVol: 0.50 },
-        { id: 'shush', name: '轻柔嘘嘘声', meta: '模拟轻拍安抚节奏', defaultVol: 0.38 },
-        { id: 'rain', name: '温柔夜雨', meta: '细腻雨幕与微滴', defaultVol: 0.55 },
-        { id: 'ocean', name: '微风海浪', meta: '缓慢潮汐呼吸律动', defaultVol: 0.48 },
-        { id: 'musicbox', name: '八音盒 小星星', meta: '清澈慢速旋律', defaultVol: 0.60 },
-        { id: 'lullaby', name: '柔音 勃拉姆斯', meta: '温暖柔化摇篮曲', defaultVol: 0.64 }
+        { id: 'womb', name: '子宫心跳', meta: '68 BPM 低频搏动', defaultVol: 0.65 },
+        { id: 'brown', name: '布朗噪音', meta: '醇厚低频无刺音', defaultVol: 0.52 },
+        { id: 'pink', name: '粉红噪音', meta: '均衡遮蔽突发声', defaultVol: 0.50 },
+        { id: 'shush', name: '轻柔嘘声', meta: '模拟轻拍安抚', defaultVol: 0.38 },
+        { id: 'rain', name: '温柔夜雨', meta: '窗外绵密细雨', defaultVol: 0.55 },
+        { id: 'ocean', name: '微风海浪', meta: '缓慢潮汐呼吸', defaultVol: 0.48 },
+        { id: 'musicbox', name: '八音盒', meta: '慢速小星星', defaultVol: 0.60 },
+        { id: 'lullaby', name: '摇篮曲', meta: '柔音勃拉姆斯', defaultVol: 0.64 }
       ];
 
       /* ======================== App State ======================== */
@@ -1789,10 +1775,9 @@
       const appRoot = document.getElementById('appRoot');
       const playToggleBtn = document.getElementById('playToggleBtn');
       const playIcon = document.getElementById('playIcon');
-      const playStatusText = document.getElementById('playStatusText');
       const countdownDisplay = document.getElementById('countdownDisplay');
+      const nowPlayingMix = document.getElementById('nowPlayingMix');
       const countdownSub = document.getElementById('countdownSub');
-      const activeTrackSummary = document.getElementById('activeTrackSummary');
       const timerProgressBar = document.getElementById('timerProgressBar');
       const masterVolSlider = document.getElementById('masterVolSlider');
       const masterVolText = document.getElementById('masterVolText');
@@ -1833,7 +1818,7 @@
       }
 
       function formatTime(sec) {
-        if (state.timerTotalSec === 0) return '∞';
+        if (state.timerTotalSec === 0) return '持续播放';
         const s = Math.max(0, Math.ceil(sec));
         const h = Math.floor(s / 3600);
         const m = Math.floor((s % 3600) / 60);
@@ -1842,8 +1827,12 @@
         return h > 0 ? `${h}:${pad(m)}:${pad(rem)}` : `${pad(m)}:${pad(rem)}`;
       }
 
+      function getEnabledTracks() {
+        return TRACKS.filter(t => state.tracks[t.id].enabled);
+      }
+
       function getEnabledCount() {
-        return TRACKS.filter(t => state.tracks[t.id].enabled).length;
+        return getEnabledTracks().length;
       }
 
       function syncSliderFill(slider) {
@@ -1879,13 +1868,23 @@
       }
 
       /* ======================== Rendering ======================== */
+      function renderNowPlayingSummary() {
+        const list = getEnabledTracks();
+        if (!list.length) {
+          nowPlayingMix.textContent = '尚未开启声景，点按下方声景块即可开启';
+        } else {
+          nowPlayingMix.textContent = list.map(t => t.name).join(' · ');
+        }
+        activeTrackCount.textContent = `点按开关 · 滑动调音（${list.length} / ${TRACKS.length}）`;
+      }
+
       function renderAgePresets() {
         ageGrid.innerHTML = AGE_PRESETS.map(p => {
           const active = state.currentAgeId === p.id;
           return `
             <button type="button" role="tab" class="age-tab" aria-selected="${active}" data-age="${p.id}">
-              <span class="age-tab-range">${p.range}</span>
-              <span class="age-tab-label">${p.tag}</span>
+              <span class="age-range">${p.range}</span>
+              <span class="age-stage-name">${p.tag}</span>
             </button>
           `;
         }).join('');
@@ -1900,18 +1899,26 @@
           const st = state.tracks[t.id];
           const pct = Math.round(st.volume * 100);
           return `
-            <div class="track-row ${st.enabled ? 'enabled' : ''}" data-track-card="${t.id}">
-              <button type="button" class="track-meta-btn" data-toggle-track="${t.id}" aria-label="切换 ${t.name}">
-                ${TRACK_ICONS[t.id]}
-                <div class="track-text">
-                  <div class="track-name">${t.name}</div>
-                  <div class="track-desc">${t.meta}</div>
-                </div>
+            <div class="sound-pad ${st.enabled ? 'enabled' : ''}" data-track-card="${t.id}">
+              <div class="pad-fill" data-pad-fill="${t.id}" style="width:${pct}%"></div>
+              <button
+                type="button"
+                class="pad-toggle"
+                data-toggle-track="${t.id}"
+                aria-pressed="${st.enabled}"
+                aria-label="切换${t.name}"
+              >
+                <span class="pad-title-wrap">
+                  ${TRACK_ICONS[t.id]}
+                  <span class="pad-name">${t.name}</span>
+                </span>
+                <span class="pad-state" data-vol-label="${t.id}">${st.enabled ? pct + '%' : '关'}</span>
               </button>
-              <div class="track-slider-wrap" data-pct="${pct}%" data-pct-wrap="${t.id}">
+              <div class="pad-bottom">
+                <span class="pad-cue">${t.meta}</span>
                 <input
                   type="range"
-                  class="${st.enabled ? '' : 'muted-track'}"
+                  class="pad-slider ${st.enabled ? '' : 'is-off'}"
                   min="5"
                   max="100"
                   value="${pct}"
@@ -1920,43 +1927,32 @@
                   aria-label="${t.name}音量"
                 />
               </div>
-              <span class="track-pct" data-vol-label="${t.id}">${pct}%</span>
-              <button
-                type="button"
-                role="switch"
-                aria-checked="${st.enabled}"
-                class="switch"
-                data-toggle-track="${t.id}"
-                aria-label="${t.name}开关"
-              ></button>
             </div>
           `;
         }).join('');
 
-        const count = getEnabledCount();
-        activeTrackCount.textContent = `已开 ${count} / ${TRACKS.length}`;
-        activeTrackSummary.textContent = `${count} 个音轨`;
+        renderNowPlayingSummary();
       }
 
       function renderTimerUI() {
         const formatted = formatTime(state.timerRemainSec);
         countdownDisplay.textContent = formatted;
-        nlTimeDisplay.textContent = formatted;
+        nlTimeDisplay.textContent = state.timerTotalSec === 0 ? '∞' : formatted;
 
         if (state.timerTotalSec === 0) {
-          countdownSub.textContent = '持续播放，手动停止';
           timerProgressBar.style.transform = 'scaleX(1)';
+          countdownSub.textContent = state.isPlaying ? '正在持续安抚，需手动暂停' : '已设为持续播放';
         } else {
           const ratio = Math.max(0, Math.min(1, state.timerRemainSec / state.timerTotalSec));
           timerProgressBar.style.transform = `scaleX(${ratio})`;
           if (state.isPlaying && state.timerRemainSec <= state.fadeDurationSec) {
-            countdownSub.textContent = '正在柔和渐弱淡出';
+            countdownSub.textContent = '正在柔和渐弱静音';
           } else {
-            countdownSub.textContent = `停止前 ${state.fadeDurationSec} 秒渐弱`;
+            countdownSub.textContent = `停止前 ${state.fadeDurationSec} 秒柔和渐弱`;
           }
         }
 
-        const chips = timerChipGrid.querySelectorAll('.seg-btn');
+        const chips = timerChipGrid.querySelectorAll('.t-seg');
         const totalMin = state.timerTotalSec === 0 ? 0 : Math.round(state.timerTotalSec / 60);
         chips.forEach(c => {
           const m = Number(c.dataset.min);
@@ -1969,14 +1965,7 @@
         appRoot.classList.toggle('is-playing', state.isPlaying);
         playIcon.innerHTML = state.isPlaying ? PAUSE_SVG : PLAY_SVG;
         playToggleBtn.setAttribute('aria-label', state.isPlaying ? '暂停播放' : '开始播放');
-        const cur = AGE_PRESETS.find(p => p.id === state.currentAgeId);
-        if (state.isPlaying) {
-          playStatusText.textContent = `播放中 · ${cur ? cur.range : ''}`;
-          nlStatusLabel.textContent = '播放中 · 夜灯防误触';
-        } else {
-          playStatusText.textContent = '已暂停，点击开始';
-          nlStatusLabel.textContent = '已暂停 · 夜灯防误触';
-        }
+        nlStatusLabel.textContent = state.isPlaying ? '播放中 · 夜灯防误触' : '已暂停 · 夜灯防误触';
       }
 
       function renderVolumeSafety() {
@@ -1986,17 +1975,17 @@
         syncSliderFill(masterVolSlider);
         if (pct > 75) {
           volumeSafetyNote.classList.add('warn');
-          volumeSafetyNote.textContent = '当前音量偏高，建议调至 65% 以下并远离婴儿床头部。';
+          volumeSafetyNote.textContent = '当前音量偏高，建议调至 65% 以下并远离婴儿床头。';
         } else {
           volumeSafetyNote.classList.remove('warn');
-          volumeSafetyNote.textContent = '建议将设备放在距婴儿床 1-2 米处，音量温和如轻声交谈。';
+          volumeSafetyNote.textContent = '建议将手机或音箱放在距婴儿床 1 到 2 米处，音量如轻声细语。';
         }
       }
 
       function renderSavedPresets() {
         if (!state.savedPresets.length) {
           savedPresetsRow.classList.add('empty');
-          savedPresetsRow.innerHTML = '<p class="saved-empty">暂无收藏，输入名称即可保存当前组合。</p>';
+          savedPresetsRow.innerHTML = '<p class="saved-empty">暂无收藏，输入名称后点收藏即可随时调用。</p>';
           return;
         }
         savedPresetsRow.classList.remove('empty');
@@ -2004,12 +1993,12 @@
           const trackCount = Object.keys(p.mix || {}).length;
           const timeText = p.minutes === 0 ? '持续' : `${p.minutes} 分钟`;
           return `
-            <div class="saved-item">
-              <button type="button" class="saved-load" data-load-preset="${p.id}">
+            <div class="saved-row">
+              <button type="button" class="saved-apply" data-load-preset="${p.id}">
                 <span>${escapeHtml(p.name)}</span>
-                <span class="saved-meta">${trackCount} 音轨 · ${timeText}</span>
+                <span class="saved-info">${trackCount} 轨 · ${timeText}</span>
               </button>
-              <button type="button" class="saved-del" data-del-preset="${p.id}" aria-label="删除 ${escapeHtml(p.name)}">删除</button>
+              <button type="button" class="saved-remove" data-del-preset="${p.id}" aria-label="删除 ${escapeHtml(p.name)}">移除</button>
             </div>
           `;
         }).join('');
@@ -2044,7 +2033,7 @@
           });
         }
         renderPlayState();
-        if (!silentToast) showToast(`已切换至 ${preset.range} 预设`);
+        if (!silentToast) showToast(`已切换至 ${preset.range}（${preset.tag}）`);
       }
 
       function setTimerMinutes(minutes, silent) {
@@ -2086,7 +2075,7 @@
         renderPlayState();
         renderTimerUI();
         if (completed) {
-          showToast('定时已结束，柔和静音');
+          showToast('定时结束，已柔和静音');
         }
       }
 
@@ -2123,51 +2112,43 @@
         }
       }
 
-      /* ======================== Calm Analog Waveform ======================== */
+      /* ======================== Layered Mist-Tide Horizon Canvas ======================== */
       const wCtx = waveCanvas.getContext('2d');
       const prefersReduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       let wavePhase = 0;
 
-      function drawWaveFrame() {
+      function drawMistHorizon() {
         const w = waveCanvas.width;
         const h = waveCanvas.height;
-        const midY = h / 2;
         wCtx.clearRect(0, 0, w, h);
 
         const energy = audio.getEnergyLevel();
         if (!prefersReduced) {
-          wavePhase += state.isPlaying ? 0.032 : 0.006;
+          wavePhase += state.isPlaying ? 0.022 : 0.005;
         }
 
-        // Faint baseline
-        wCtx.beginPath();
-        wCtx.moveTo(0, midY);
-        wCtx.lineTo(w, midY);
-        wCtx.strokeStyle = 'rgba(235, 229, 217, 0.08)';
-        wCtx.lineWidth = 1;
-        wCtx.stroke();
-
-        // Primary gentle breathing wave
-        const drawLine = (ampScale, freq, speed, color, width) => {
+        const drawRibbon = (baseY, amp, freq, speed, fillStyle) => {
           wCtx.beginPath();
-          for (let x = 0; x <= w; x += 4) {
+          wCtx.moveTo(0, h);
+          for (let x = 0; x <= w; x += 6) {
             const norm = x / w;
-            const env = Math.sin(norm * Math.PI);
-            const activeAmp = state.isPlaying ? (5 + energy * 30) * ampScale : 1.8 * ampScale;
-            const y = midY + Math.sin(norm * Math.PI * freq + wavePhase * speed) * activeAmp * env;
-            if (x === 0) wCtx.moveTo(x, y);
-            else wCtx.lineTo(x, y);
+            const y = baseY
+              + Math.sin(norm * Math.PI * freq + wavePhase * speed) * amp
+              + Math.cos(norm * Math.PI * (freq * 0.6) - wavePhase * speed * 0.7) * (amp * 0.45);
+            wCtx.lineTo(x, y);
           }
-          wCtx.strokeStyle = color;
-          wCtx.lineWidth = width;
-          wCtx.stroke();
+          wCtx.lineTo(w, h);
+          wCtx.closePath();
+          wCtx.fillStyle = fillStyle;
+          wCtx.fill();
         };
 
-        drawLine(1.0, 4.2, 1.0, state.isPlaying ? 'rgba(223, 164, 93, 0.72)' : 'rgba(235, 229, 217, 0.22)', 2);
-        drawLine(0.55, 6.8, -0.75, state.isPlaying ? 'rgba(235, 229, 217, 0.28)' : 'rgba(235, 229, 217, 0.09)', 1.2);
+        const boost = state.isPlaying ? (1 + energy * 2.2) : 0.45;
+        drawRibbon(h * 0.46, 12 * boost, 2.2, 0.85, 'rgba(33, 82, 70, 0.065)');
+        drawRibbon(h * 0.62, 9 * boost, 3.1, -1.05, 'rgba(33, 82, 70, 0.095)');
 
         if (!prefersReduced) {
-          requestAnimationFrame(drawWaveFrame);
+          requestAnimationFrame(drawMistHorizon);
         }
       }
 
@@ -2254,25 +2235,24 @@
         const slider = e.target.closest('[data-vol-track]');
         if (!slider) return;
         const id = slider.dataset.volTrack;
-        const vol = Number(slider.value) / 100;
+        const pct = Number(slider.value);
+        const vol = pct / 100;
         state.tracks[id].volume = vol;
         syncSliderFill(slider);
 
         const label = tracksGrid.querySelector(`[data-vol-label="${id}"]`);
-        if (label) label.textContent = `${slider.value}%`;
-        const wrap = tracksGrid.querySelector(`[data-pct-wrap="${id}"]`);
-        if (wrap) wrap.setAttribute('data-pct', `${slider.value}%`);
+        if (label) label.textContent = `${pct}%`;
+        const fill = tracksGrid.querySelector(`[data-pad-fill="${id}"]`);
+        if (fill) fill.style.width = `${pct}%`;
 
         if (!state.tracks[id].enabled) {
           state.tracks[id].enabled = true;
-          slider.classList.remove('muted-track');
-          const row = tracksGrid.querySelector(`[data-track-card="${id}"]`);
-          const sw = tracksGrid.querySelector(`.switch[data-toggle-track="${id}"]`);
-          if (row) row.classList.add('enabled');
-          if (sw) sw.setAttribute('aria-checked', 'true');
-          const count = getEnabledCount();
-          activeTrackCount.textContent = `已开 ${count} / ${TRACKS.length}`;
-          activeTrackSummary.textContent = `${count} 个音轨`;
+          slider.classList.remove('is-off');
+          const pad = tracksGrid.querySelector(`[data-track-card="${id}"]`);
+          const toggle = tracksGrid.querySelector(`.pad-toggle[data-toggle-track="${id}"]`);
+          if (pad) pad.classList.add('enabled');
+          if (toggle) toggle.setAttribute('aria-pressed', 'true');
+          renderNowPlayingSummary();
           if (state.isPlaying) audio.startTrack(id, vol);
           renderPlayState();
         } else if (state.isPlaying) {
@@ -2287,7 +2267,7 @@
           return;
         }
         if (getEnabledCount() === 0) {
-          showToast('请至少开启一个音轨');
+          showToast('请至少开启一个声景');
           return;
         }
         const mix = {};
@@ -2304,7 +2284,7 @@
         persistSavedPresets();
         presetNameInput.value = '';
         renderSavedPresets();
-        showToast(`已保存「${name}」`);
+        showToast(`已收藏「${name}」`);
       });
 
       savedPresetsRow.addEventListener('click', e => {
@@ -2329,7 +2309,7 @@
             });
           }
           renderPlayState();
-          showToast(`已切换至「${p.name}」`);
+          showToast(`已启用「${p.name}」`);
           return;
         }
 
@@ -2338,7 +2318,7 @@
           state.savedPresets = state.savedPresets.filter(x => x.id !== delBtn.dataset.delPreset);
           persistSavedPresets();
           renderSavedPresets();
-          showToast('已删除组合');
+          showToast('已移除收藏');
         }
       });
 
@@ -2417,7 +2397,7 @@
       renderPlayState();
       renderTimerUI();
       updateNightLightStyle();
-      drawWaveFrame();
+      drawMistHorizon();
     })();
   </script>
 </body>
