@@ -1,17 +1,25 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-theme="mist">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#f2f4f0" id="metaThemeColor" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="小眠" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23215246'/%3E%3Cpath d='M36 16a16 16 0 1 0 12 26.5A14 14 0 0 1 36 16z' fill='%23f2f4f0'/%3E%3C/svg%3E" />
   <title>小眠</title>
   <style>
     :root {
-      /* Serene Nordic Celadon & Mist Paper Palette */
+      /* Default: Serene Nordic Celadon & Mist Paper (晨雾) */
       --bg: #f2f4f0;
       --surface: #e6ebe6;
-      --surface-hover: #dfe6df;
+      --surface-pad: rgba(230, 235, 230, 0.55);
+      --surface-pad-hover: rgba(230, 235, 230, 0.88);
+      --surface-pad-on: #f8faf8;
       --stage-top: #e3ebe5;
       --stage-bottom: #ecf0ec;
+      --seg-bg: rgba(255, 255, 255, 0.34);
 
       --ink: #162420;
       --ink-secondary: #495c56;
@@ -19,17 +27,22 @@
 
       --line: rgba(22, 36, 32, 0.11);
       --line-strong: rgba(22, 36, 32, 0.20);
+      --track-bg: rgba(22, 36, 32, 0.14);
 
       --accent: #215246;
       --accent-hover: #194238;
-      --accent-wash: rgba(33, 82, 70, 0.12);
-      --accent-edge: rgba(33, 82, 70, 0.30);
+      --accent-border: rgba(33, 82, 70, 0.36);
+      --accent-fill-start: rgba(33, 82, 70, 0.13);
+      --accent-fill-end: rgba(33, 82, 70, 0.06);
       --accent-contrast: #f5f7f4;
+      --ribbon-a: rgba(33, 82, 70, 0.065);
+      --ribbon-b: rgba(33, 82, 70, 0.095);
 
       --warn: #b34e34;
 
-      --font-serif: "Songti SC", "STSong", "Source Han Serif SC", "Noto Serif CJK SC", Georgia, serif;
-      --font-sans: "PingFang SC", "Hiragino Sans GB", "Noto Sans CJK SC", "Microsoft YaHei", -apple-system, BlinkMacSystemFont, sans-serif;
+      /* Purposeful 2-family humanist pairing: Optima / Avenir Next for numerals & Latin + Hiragino Sans GB (冬青黑体) for CJK */
+      --font-display: "Optima", "Avenir Next", "Segoe UI Variable Display", "Hiragino Sans GB", "PingFang SC", "Noto Sans CJK SC", "Microsoft YaHei UI", sans-serif;
+      --font-sans: "Avenir Next", "Segoe UI Variable Text", "Hiragino Sans GB", "PingFang SC", "Noto Sans CJK SC", "Microsoft YaHei UI", -apple-system, sans-serif;
 
       /* Strict 3-size body scale (exempting brand wordmark & primary countdown) */
       --text-heading: 1.0625rem; /* 17px */
@@ -42,6 +55,37 @@
       --ease: cubic-bezier(0.22, 1, 0.36, 1);
     }
 
+    /* Deep Pine Forest Dusk Theme (暮色 - low-glare late-night bedside tuning) */
+    html[data-theme="dusk"] {
+      --bg: #111917;
+      --surface: #182320;
+      --surface-pad: rgba(24, 35, 32, 0.72);
+      --surface-pad-hover: rgba(30, 44, 40, 0.92);
+      --surface-pad-on: #1d2c28;
+      --stage-top: #182521;
+      --stage-bottom: #141e1b;
+      --seg-bg: rgba(255, 255, 255, 0.03);
+
+      --ink: #e4ebe7;
+      --ink-secondary: #a5b7b0;
+      --ink-muted: #7f948c;
+
+      --line: rgba(220, 234, 228, 0.09);
+      --line-strong: rgba(220, 234, 228, 0.18);
+      --track-bg: rgba(220, 234, 228, 0.15);
+
+      --accent: #74b4a2;
+      --accent-hover: #87c3b2;
+      --accent-border: rgba(116, 180, 162, 0.40);
+      --accent-fill-start: rgba(116, 180, 162, 0.17);
+      --accent-fill-end: rgba(116, 180, 162, 0.07);
+      --accent-contrast: #0f1916;
+      --ribbon-a: rgba(116, 180, 162, 0.08);
+      --ribbon-b: rgba(116, 180, 162, 0.12);
+
+      --warn: #e08d72;
+    }
+
     *, *::before, *::after {
       box-sizing: border-box;
       -webkit-tap-highlight-color: transparent;
@@ -52,8 +96,12 @@
       color: var(--ink);
       font-family: var(--font-sans);
       font-size: 16px;
-      line-height: 1.5;
+      line-height: 1.55;
+      font-synthesis: none;
+      text-rendering: optimizeLegibility;
       -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      transition: background-color 220ms var(--ease), color 220ms var(--ease);
     }
 
     body {
@@ -62,6 +110,7 @@
       background-color: var(--bg);
       color: var(--ink);
       overflow-x: hidden;
+      transition: background-color 220ms var(--ease), color 220ms var(--ease);
     }
 
     /* Subtle paper grain */
@@ -71,7 +120,7 @@
       inset: 0;
       pointer-events: none;
       z-index: 0;
-      opacity: 0.025;
+      opacity: 0.024;
       background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
       background-size: 180px 180px;
     }
@@ -94,7 +143,7 @@
       z-index: 1;
       max-width: 1040px;
       margin: 0 auto;
-      padding: 0 16px 48px;
+      padding: env(safe-area-inset-top, 0px) 16px calc(48px + env(safe-area-inset-bottom, 0px));
     }
 
     @media (min-width: 900px) {
@@ -107,8 +156,8 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 12px;
-      height: 58px;
+      gap: 10px;
+      height: 54px;
       border-bottom: 1px solid var(--line);
     }
 
@@ -127,10 +176,10 @@
 
     .brand-wordmark {
       margin: 0;
-      font-family: var(--font-serif);
-      font-size: 1.5rem;
-      font-weight: 700;
-      letter-spacing: 0.04em;
+      font-family: var(--font-display);
+      font-size: 1.375rem;
+      font-weight: 600;
+      letter-spacing: 0.16em;
       color: var(--ink);
       line-height: 1;
     }
@@ -138,10 +187,11 @@
     .brand-tagline {
       font-size: var(--text-sm);
       color: var(--ink-muted);
+      letter-spacing: 0.04em;
       white-space: nowrap;
     }
 
-    @media (max-width: 480px) {
+    @media (max-width: 540px) {
       .brand-tagline {
         display: none;
       }
@@ -150,7 +200,7 @@
     .top-actions {
       display: flex;
       align-items: center;
-      gap: 4px;
+      gap: 2px;
       flex-shrink: 0;
     }
 
@@ -160,13 +210,14 @@
       background: transparent;
       color: var(--ink-secondary);
       font-size: var(--text-body);
-      font-weight: 500;
-      padding: 7px 11px;
+      font-weight: 400;
+      letter-spacing: 0.03em;
+      padding: 7px 9px;
       border-radius: var(--radius-sm);
       cursor: pointer;
       display: inline-flex;
       align-items: center;
-      gap: 6px;
+      gap: 5px;
       transition: background-color 160ms var(--ease), color 160ms var(--ease);
     }
 
@@ -176,13 +227,12 @@
     }
 
     .header-action svg {
-      width: 16px;
-      height: 16px;
+      width: 15px;
+      height: 15px;
       flex-shrink: 0;
     }
 
     /* ======================== Responsive Spatial Architecture ======================== */
-    /* Mobile-first order: 1. Stage -> 2. Age Tabs -> 3. 2x4 Sound Matrix -> 4. Timer/Volume -> 5. Saved */
     .layout {
       display: flex;
       flex-direction: column;
@@ -241,7 +291,8 @@
       border-radius: var(--radius-lg);
       background: linear-gradient(180deg, var(--stage-top) 0%, var(--stage-bottom) 100%);
       border: 1px solid var(--line);
-      padding: 20px 20px 18px;
+      padding: 17px 18px 15px;
+      transition: background 220ms var(--ease), border-color 220ms var(--ease);
     }
 
     @media (min-width: 900px) {
@@ -275,26 +326,53 @@
 
     .countdown {
       margin: 0;
-      font-family: var(--font-serif);
-      font-size: clamp(2.5rem, 8vw, 3.35rem);
-      font-weight: 600;
-      line-height: 1.02;
-      letter-spacing: -0.02em;
-      font-variant-numeric: tabular-nums;
+      font-family: var(--font-display);
+      font-size: clamp(2.75rem, 8.5vw, 3.55rem);
+      font-weight: 400;
+      line-height: 1;
+      letter-spacing: 0.01em;
+      font-variant-numeric: tabular-nums lining-nums;
       color: var(--ink);
     }
 
+    .countdown.is-text-mode {
+      font-size: clamp(1.85rem, 5.5vw, 2.25rem);
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      line-height: 1.2;
+    }
+
+    .time-colon {
+      display: inline-block;
+      position: relative;
+      top: -0.07em;
+      margin: 0 0.03em;
+      opacity: 0.52;
+      transition: opacity 400ms var(--ease);
+    }
+
+    .is-playing .time-colon {
+      animation: colonPulse 2.4s ease-in-out infinite;
+    }
+
+    @keyframes colonPulse {
+      0%, 100% { opacity: 0.68; }
+      50% { opacity: 0.28; }
+    }
+
     .active-mix-line {
-      margin: 7px 0 0;
+      margin: 9px 0 0;
       font-size: var(--text-body);
-      font-weight: 500;
+      font-weight: 400;
+      letter-spacing: 0.03em;
       color: var(--accent);
-      line-height: 1.4;
+      line-height: 1.45;
     }
 
     .fade-status {
       margin: 3px 0 0;
       font-size: var(--text-sm);
+      letter-spacing: 0.02em;
       color: var(--ink-muted);
     }
 
@@ -311,7 +389,7 @@
       align-items: center;
       justify-content: center;
       flex-shrink: 0;
-      box-shadow: 0 6px 18px rgba(22, 48, 41, 0.18);
+      box-shadow: 0 6px 18px rgba(10, 26, 22, 0.20);
       transition: transform 160ms var(--ease), background-color 180ms var(--ease), box-shadow 180ms var(--ease);
     }
 
@@ -340,10 +418,16 @@
       z-index: 1;
       width: 100%;
       height: 2px;
-      background-color: rgba(22, 36, 32, 0.09);
-      margin-top: 18px;
+      background-color: var(--line);
+      margin-top: 14px;
       overflow: hidden;
       border-radius: 2px;
+    }
+
+    @media (min-width: 900px) {
+      .stage-progress {
+        margin-top: 18px;
+      }
     }
 
     .stage-progress-bar {
@@ -360,21 +444,22 @@
       align-items: baseline;
       justify-content: space-between;
       gap: 12px;
-      margin-bottom: 12px;
+      margin-bottom: 10px;
     }
 
     .sec-head h2 {
       margin: 0;
-      font-family: var(--font-serif);
+      font-family: var(--font-display);
       font-size: var(--text-heading);
-      font-weight: 700;
+      font-weight: 600;
       color: var(--ink);
-      letter-spacing: 0.01em;
+      letter-spacing: 0.06em;
     }
 
     .sec-meta {
       font-size: var(--text-sm);
       color: var(--ink-muted);
+      letter-spacing: 0.02em;
       font-variant-numeric: tabular-nums;
     }
 
@@ -427,26 +512,30 @@
 
     .age-range {
       font-size: var(--text-body);
-      font-weight: 600;
+      font-weight: 500;
+      letter-spacing: 0.01em;
       font-variant-numeric: tabular-nums;
-      line-height: 1.25;
+      line-height: 1.3;
     }
 
     .age-tab[aria-selected="true"] .age-range {
       color: var(--accent);
+      font-weight: 600;
     }
 
     .age-stage-name {
       font-size: var(--text-sm);
       color: var(--ink-muted);
-      line-height: 1.25;
+      letter-spacing: 0.03em;
+      line-height: 1.3;
     }
 
     .age-advice {
       margin: 11px 0 0;
       font-size: var(--text-body);
       color: var(--ink-secondary);
-      line-height: 1.6;
+      letter-spacing: 0.025em;
+      line-height: 1.66;
       max-width: 64ch;
     }
 
@@ -467,8 +556,8 @@
       position: relative;
       overflow: hidden;
       border-radius: var(--radius);
-      background-color: rgba(230, 235, 230, 0.55);
-      border: 1px solid rgba(22, 36, 32, 0.08);
+      background-color: var(--surface-pad);
+      border: 1px solid var(--line);
       padding: 11px 13px 9px;
       display: flex;
       flex-direction: column;
@@ -479,23 +568,22 @@
 
     .sound-pad:hover {
       border-color: var(--line-strong);
-      background-color: rgba(230, 235, 230, 0.85);
+      background-color: var(--surface-pad-hover);
     }
 
     .sound-pad.enabled {
-      background-color: #f8faf8;
-      border-color: rgba(33, 82, 70, 0.36);
-      box-shadow: 0 4px 14px rgba(22, 48, 41, 0.06);
+      background-color: var(--surface-pad-on);
+      border-color: var(--accent-border);
+      box-shadow: 0 4px 14px rgba(10, 26, 22, 0.08);
     }
 
-    /* Soft volume fill wash inside pad (no hard vertical line slicing text) */
     .pad-fill {
       position: absolute;
       top: 0;
       bottom: 0;
       left: 0;
       width: 0%;
-      background: linear-gradient(90deg, rgba(33, 82, 70, 0.13) 0%, rgba(33, 82, 70, 0.07) 100%);
+      background: linear-gradient(90deg, var(--accent-fill-start) 0%, var(--accent-fill-end) 100%);
       pointer-events: none;
       opacity: 0;
       transition: width 120ms linear, opacity 180ms var(--ease);
@@ -542,9 +630,10 @@
 
     .pad-name {
       font-size: var(--text-body);
-      font-weight: 500;
+      font-weight: 400;
+      letter-spacing: 0.03em;
       color: var(--ink-secondary);
-      line-height: 1.3;
+      line-height: 1.35;
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
@@ -560,13 +649,20 @@
       font-size: var(--text-sm);
       color: var(--ink-muted);
       font-variant-numeric: tabular-nums;
-      line-height: 1.35;
+      letter-spacing: 0.01em;
+      line-height: 1.4;
       flex-shrink: 0;
     }
 
     .sound-pad.enabled .pad-state {
       color: var(--accent);
-      font-weight: 600;
+      font-weight: 500;
+    }
+
+    .pct-unit {
+      font-size: 0.86em;
+      opacity: 0.72;
+      margin-left: 1px;
     }
 
     .pad-bottom {
@@ -580,7 +676,8 @@
     .pad-cue {
       font-size: var(--text-sm);
       color: var(--ink-muted);
-      line-height: 1.2;
+      letter-spacing: 0.025em;
+      line-height: 1.25;
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
@@ -605,15 +702,15 @@
         to right,
         var(--accent) 0%,
         var(--accent) var(--fill),
-        rgba(22, 36, 32, 0.14) var(--fill),
-        rgba(22, 36, 32, 0.14) 100%
+        var(--track-bg) var(--fill),
+        var(--track-bg) 100%
       );
     }
 
     input[type="range"]::-moz-range-track {
       height: 3px;
       border-radius: 999px;
-      background: rgba(22, 36, 32, 0.14);
+      background: var(--track-bg);
     }
 
     input[type="range"]::-moz-range-progress {
@@ -630,7 +727,7 @@
       border-radius: 50%;
       background-color: var(--accent);
       border: 2px solid var(--bg);
-      box-shadow: 0 1px 4px rgba(22, 36, 32, 0.28);
+      box-shadow: 0 1px 4px rgba(10, 24, 20, 0.30);
       margin-top: -5.5px;
       transition: transform 140ms var(--ease), background-color 140ms var(--ease);
     }
@@ -645,7 +742,7 @@
       border-radius: 50%;
       background-color: var(--accent);
       border: 2px solid var(--bg);
-      box-shadow: 0 1px 4px rgba(22, 36, 32, 0.28);
+      box-shadow: 0 1px 4px rgba(10, 24, 20, 0.30);
     }
 
     input[type="range"].pad-slider.is-off {
@@ -653,19 +750,19 @@
     }
 
     input[type="range"].pad-slider.is-off::-webkit-slider-runnable-track {
-      background: rgba(22, 36, 32, 0.14);
+      background: var(--track-bg);
     }
 
     input[type="range"].pad-slider.is-off::-webkit-slider-thumb {
       width: 10px;
       height: 10px;
       margin-top: -3.5px;
-      background-color: #7c8c86;
+      background-color: var(--ink-muted);
       border-width: 1.5px;
       box-shadow: none;
     }
 
-    /* ======================== 4. Timer & Master Volume (Zero Card Box) ======================== */
+    /* ======================== 4. Timer & Master Volume ======================== */
     .controls-section {
       border-top: 1px solid var(--line);
       padding-top: 20px;
@@ -696,14 +793,13 @@
       opacity: 0.72;
     }
 
-    /* Connected Segmented Timer Bar */
     .timer-segments {
       display: grid;
       grid-template-columns: repeat(6, 1fr);
       border: 1px solid var(--line-strong);
       border-radius: var(--radius-sm);
       overflow: hidden;
-      background-color: rgba(255, 255, 255, 0.32);
+      background-color: var(--seg-bg);
     }
 
     @media (min-width: 900px) {
@@ -806,6 +902,11 @@
       padding: 4px 2px;
       border-radius: 0;
       cursor: pointer;
+    }
+
+    .native-select option {
+      background-color: var(--surface);
+      color: var(--ink);
     }
 
     .safety-caption {
@@ -937,7 +1038,7 @@
       flex-direction: column;
       align-items: center;
       justify-content: space-between;
-      padding: 60px 24px 52px;
+      padding: calc(56px + env(safe-area-inset-top, 0px)) 24px calc(48px + env(safe-area-inset-bottom, 0px));
       user-select: none;
       -webkit-user-select: none;
     }
@@ -967,14 +1068,16 @@
       position: relative;
       z-index: 2;
       text-align: center;
+      max-width: 320px;
     }
 
     .nl-clock {
-      font-family: var(--font-serif);
-      font-size: clamp(3.2rem, 12vw, 4.8rem);
-      font-weight: 500;
+      font-family: var(--font-display);
+      font-size: clamp(3.3rem, 12vw, 4.9rem);
+      font-weight: 400;
       color: rgba(246, 204, 148, 0.90);
-      font-variant-numeric: tabular-nums;
+      font-variant-numeric: tabular-nums lining-nums;
+      letter-spacing: 0.02em;
       line-height: 1.05;
       margin: 10px 0;
     }
@@ -983,6 +1086,12 @@
       margin: 0;
       font-size: var(--text-body);
       color: rgba(246, 204, 148, 0.72);
+    }
+
+    .nl-mix-note {
+      margin: 6px 0 0;
+      font-size: var(--text-sm);
+      color: rgba(246, 204, 148, 0.52);
     }
 
     .nl-bottom {
@@ -1069,7 +1178,7 @@
     /* Toast */
     .toast {
       position: fixed;
-      bottom: 22px;
+      bottom: calc(22px + env(safe-area-inset-bottom, 0px));
       left: 50%;
       transform: translateX(-50%) translateY(10px);
       background-color: var(--ink);
@@ -1077,7 +1186,7 @@
       padding: 9px 18px;
       border-radius: var(--radius-sm);
       font-size: var(--text-sm);
-      box-shadow: 0 10px 26px rgba(22, 36, 32, 0.22);
+      box-shadow: 0 10px 26px rgba(10, 22, 19, 0.28);
       opacity: 0;
       pointer-events: none;
       transition: opacity 180ms var(--ease), transform 180ms var(--ease);
@@ -1096,6 +1205,7 @@
         animation-iteration-count: 1 !important;
         transition-duration: 0.01ms !important;
       }
+      .is-playing .time-colon,
       .nightlight.breathing .nl-glow {
         animation: none;
       }
@@ -1110,6 +1220,10 @@
         <span class="brand-tagline">婴儿白噪音与摇篮曲</span>
       </div>
       <div class="top-actions">
+        <button type="button" class="header-action" id="themeToggleBtn" aria-label="切换晨雾与暮色外观">
+          <span id="themeIconWrap" aria-hidden="true"></span>
+          <span id="themeLabel">暮色</span>
+        </button>
         <button type="button" class="header-action" id="openNightLightBtn">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>
@@ -1154,18 +1268,18 @@
             </div>
 
             <div class="timer-segments" id="timerChipGrid" role="group" aria-label="定时时长">
-              <button type="button" class="t-seg" data-min="15" aria-pressed="false">15分</button>
-              <button type="button" class="t-seg" data-min="30" aria-pressed="false">30分</button>
-              <button type="button" class="t-seg" data-min="45" aria-pressed="true">45分</button>
-              <button type="button" class="t-seg" data-min="60" aria-pressed="false">60分</button>
-              <button type="button" class="t-seg" data-min="90" aria-pressed="false">90分</button>
+              <button type="button" class="t-seg" data-min="15" aria-pressed="false">15 分</button>
+              <button type="button" class="t-seg" data-min="30" aria-pressed="false">30 分</button>
+              <button type="button" class="t-seg" data-min="45" aria-pressed="true">45 分</button>
+              <button type="button" class="t-seg" data-min="60" aria-pressed="false">60 分</button>
+              <button type="button" class="t-seg" data-min="90" aria-pressed="false">90 分</button>
               <button type="button" class="t-seg" data-min="0" aria-pressed="false">持续</button>
             </div>
 
             <div class="timer-subrows">
               <div class="sub-pair">
                 <label for="customMinInput">自定义</label>
-                <input type="number" id="customMinInput" class="line-input num-input" min="1" max="240" placeholder="分钟" />
+                <input type="number" id="customMinInput" class="line-input num-input" min="1" max="240" inputmode="numeric" placeholder="分钟" />
                 <button type="button" class="inline-btn" id="applyCustomTimerBtn">确定</button>
               </div>
               <div class="sub-pair">
@@ -1226,12 +1340,13 @@
   </div>
 
   <!-- Darkroom Night Light Overlay -->
-  <div class="nightlight" id="nightLightOverlay" aria-hidden="true">
+  <div class="nightlight" id="nightLightOverlay" role="dialog" aria-modal="true" aria-label="夜间小夜灯与防误触锁屏" aria-hidden="true">
     <div class="nl-glow" id="nightLightGlow"></div>
     <div class="nl-top">
       <p class="nl-caption" id="nlStatusLabel">夜灯防误触已开启</p>
       <div class="nl-clock" id="nlTimeDisplay">45:00</div>
-      <p class="nl-caption" id="nlAgeLabel">0-3月 · 新生儿</p>
+      <p class="nl-caption" id="nlAgeLabel">0-3 月 · 新生儿</p>
+      <p class="nl-mix-note" id="nlMixLabel"></p>
     </div>
 
     <div class="nl-bottom">
@@ -1254,9 +1369,11 @@
     (function () {
       'use strict';
 
-      /* ======================== Monoline Icons (No Box Cages) ======================== */
+      /* ======================== Monoline Icons ======================== */
       const PLAY_SVG = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8.5 5.8v12.4l10.4-6.2-10.4-6.2z"/></svg>';
       const PAUSE_SVG = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="7" y="5.5" width="3.4" height="13" rx="1"/><rect x="13.6" y="5.5" width="3.4" height="13" rx="1"/></svg>';
+      const SUN_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2.2M12 19.8V22M4.93 4.93l1.55 1.55M17.52 17.52l1.55 1.55M2 12h2.2M19.8 12H22M4.93 19.07l1.55-1.55M17.52 6.48l1.55-1.55"/></svg>';
+      const DUSK_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v2M5.6 5.6l1.4 1.4M18.4 5.6 17 7M3 14h18M7 14a5 5 0 0 1 10 0"/><path d="M5 18h14"/></svg>';
 
       const TRACK_ICONS = {
         womb: '<svg class="pad-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h4l2-5 4 10 2.5-5H21"/></svg>',
@@ -1273,7 +1390,7 @@
       const AGE_PRESETS = [
         {
           id: '0-3m',
-          range: '0-3月',
+          range: '0-3 月',
           tag: '新生儿',
           defaultMinutes: 45,
           tip: '初生婴儿熟悉低沉连续的节律，心跳配合布朗低频与轻柔嘘声，能缓解惊跳反射与哭闹。',
@@ -1281,7 +1398,7 @@
         },
         {
           id: '3-6m',
-          range: '3-6月',
+          range: '3-6 月',
           tag: '接觉期',
           defaultMinutes: 45,
           tip: '对环境声响逐渐敏锐，粉红噪音与细雨铺成平缓底噪，遮挡关门与脚步声，帮助顺利接觉。',
@@ -1289,7 +1406,7 @@
         },
         {
           id: '6-12m',
-          range: '6-12月',
+          range: '6-12 月',
           tag: '仪式期',
           defaultMinutes: 30,
           tip: '适合建立固定睡前信号，慢速八音盒伴随轻缓海浪，30 分钟后渐弱静音，培养入睡节奏。',
@@ -1297,7 +1414,7 @@
         },
         {
           id: '1-3y',
-          range: '1-3岁',
+          range: '1-3 岁',
           tag: '安眠期',
           defaultMinutes: 30,
           tip: '睡前思绪容易活跃，温暖摇篮曲与窗外夜雨帮助平复白天兴奋感，在柔和淡出中自主入睡。',
@@ -1316,10 +1433,12 @@
         { id: 'lullaby', name: '摇篮曲', meta: '柔音勃拉姆斯', defaultVol: 0.64 }
       ];
 
-      /* ======================== App State ======================== */
+      /* ======================== App State & Persistence ======================== */
       const STORAGE_KEY = 'baby_sleep_aid_saved_presets_v1';
+      const SESSION_KEY = 'baby_sleep_aid_session_v2';
 
       const state = {
+        theme: 'mist', // 'mist' | 'dusk'
         isPlaying: false,
         currentAgeId: '0-3m',
         masterVolume: 0.55,
@@ -1338,11 +1457,18 @@
       });
 
       /* ======================== Web Audio Synthesis Engine ======================== */
+      /* Upgraded with:
+       *  1. 10s stereo-decorrelated noise buffers + cosine crossfade loop seams (zero 4s click/pop)
+       *  2. Precision Web Audio lookahead clock for steady heartbeat, shush & melodies even in background tabs
+       *  3. Warm nursery room ambience bus for musicbox & lullaby + gentle soft-pause ramp
+       */
       class BabyAudioEngine {
         constructor() {
           this.ctx = null;
           this.masterGain = null;
           this.fadeGain = null;
+          this.pauseGain = null;
+          this.ambienceSend = null;
           this.analyser = null;
           this.nodes = {};
           this.noiseBuffers = {};
@@ -1352,11 +1478,15 @@
           if (!this.ctx) {
             const AudioCtx = window.AudioContext || window.webkitAudioContext;
             this.ctx = new AudioCtx();
+
             this.fadeGain = this.ctx.createGain();
             this.fadeGain.gain.value = 1.0;
 
+            this.pauseGain = this.ctx.createGain();
+            this.pauseGain.gain.value = 1.0;
+
             this.masterGain = this.ctx.createGain();
-            this.masterGain.gain.value = state.masterVolume * 0.65;
+            this.masterGain.gain.value = state.masterVolume * 0.68;
 
             this.compressor = this.ctx.createDynamicsCompressor();
             this.compressor.threshold.value = -14;
@@ -1367,14 +1497,42 @@
 
             this.analyser = this.ctx.createAnalyser();
             this.analyser.fftSize = 128;
-            this.analyser.smoothingTimeConstant = 0.85;
+            this.analyser.smoothingTimeConstant = 0.86;
 
-            this.fadeGain.connect(this.masterGain);
+            // Gentle stereo room ambience bus for melodies (warmth without mud)
+            this.ambienceSend = this.ctx.createGain();
+            this.ambienceSend.gain.value = 0.22;
+            const delayL = this.ctx.createDelay(0.5);
+            const delayR = this.ctx.createDelay(0.5);
+            delayL.delayTime.value = 0.17;
+            delayR.delayTime.value = 0.26;
+            const fbL = this.ctx.createGain();
+            const fbR = this.ctx.createGain();
+            fbL.gain.value = 0.28;
+            fbR.gain.value = 0.26;
+            const ambFilter = this.ctx.createBiquadFilter();
+            ambFilter.type = 'lowpass';
+            ambFilter.frequency.value = 1400;
+            const merger = this.ctx.createChannelMerger(2);
+
+            this.ambienceSend.connect(ambFilter);
+            ambFilter.connect(delayL);
+            ambFilter.connect(delayR);
+            delayL.connect(fbL);
+            fbL.connect(delayR);
+            delayR.connect(fbR);
+            fbR.connect(delayL);
+            delayL.connect(merger, 0, 0);
+            delayR.connect(merger, 0, 1);
+            merger.connect(this.fadeGain);
+
+            this.fadeGain.connect(this.pauseGain);
+            this.pauseGain.connect(this.masterGain);
             this.masterGain.connect(this.compressor);
             this.compressor.connect(this.analyser);
             this.analyser.connect(this.ctx.destination);
 
-            this._buildNoiseBuffers();
+            this._buildSeamlessNoiseBuffers();
           }
           if (this.ctx.state === 'suspended') {
             return this.ctx.resume();
@@ -1382,43 +1540,72 @@
           return Promise.resolve();
         }
 
-        _buildNoiseBuffers() {
+        /* Generate seamless 10-second stereo buffers with equal-power crossfaded tail */
+        _makeSeamlessStereoBuffer(generatorFn) {
           const sr = this.ctx.sampleRate;
-          const len = sr * 4;
+          const fadeSamples = Math.floor(sr * 0.35);
+          const loopSamples = sr * 10;
+          const totalSamples = loopSamples + fadeSamples;
+          const buf = this.ctx.createBuffer(2, loopSamples, sr);
 
-          const pinkBuf = this.ctx.createBuffer(1, len, sr);
-          const pinkData = pinkBuf.getChannelData(0);
-          let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
-          for (let i = 0; i < len; i++) {
-            const white = Math.random() * 2 - 1;
-            b0 = 0.99886 * b0 + white * 0.0555179;
-            b1 = 0.99332 * b1 + white * 0.0750759;
-            b2 = 0.96900 * b2 + white * 0.1538520;
-            b3 = 0.86650 * b3 + white * 0.3104856;
-            b4 = 0.55000 * b4 + white * 0.5329522;
-            b5 = -0.7616 * b5 - white * 0.0168980;
-            pinkData[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362) * 0.05;
-            b6 = white * 0.115926;
-          }
-          this.noiseBuffers.pink = pinkBuf;
+          for (let ch = 0; ch < 2; ch++) {
+            const raw = new Float32Array(totalSamples);
+            generatorFn(raw, totalSamples);
 
-          const brownBuf = this.ctx.createBuffer(1, len, sr);
-          const brownData = brownBuf.getChannelData(0);
-          let lastOut = 0.0;
-          for (let i = 0; i < len; i++) {
-            const white = Math.random() * 2 - 1;
-            brownData[i] = (lastOut + 0.02 * white) / 1.02;
-            lastOut = brownData[i];
-            brownData[i] *= 2.4;
-          }
-          this.noiseBuffers.brown = brownBuf;
+            // Remove DC offset
+            let mean = 0;
+            for (let i = 0; i < totalSamples; i++) mean += raw[i];
+            mean /= totalSamples;
+            for (let i = 0; i < totalSamples; i++) raw[i] -= mean;
 
-          const whiteBuf = this.ctx.createBuffer(1, len, sr);
-          const whiteData = whiteBuf.getChannelData(0);
-          for (let i = 0; i < len; i++) {
-            whiteData[i] = (Math.random() * 2 - 1) * 0.45;
+            const out = buf.getChannelData(ch);
+            for (let i = 0; i < loopSamples; i++) {
+              out[i] = raw[i];
+            }
+            // Equal-power cosine crossfade seam so loop point [loopSamples-1 -> 0] is click-free
+            for (let i = 0; i < fadeSamples; i++) {
+              const phase = (i / fadeSamples) * (Math.PI * 0.5);
+              const headGain = Math.sin(phase);
+              const tailGain = Math.cos(phase);
+              out[i] = raw[i] * headGain + raw[loopSamples + i] * tailGain;
+            }
           }
-          this.noiseBuffers.white = whiteBuf;
+          return buf;
+        }
+
+        _buildSeamlessNoiseBuffers() {
+          // Pink noise (Paul Kellet's filter, stereo decorrelated)
+          this.noiseBuffers.pink = this._makeSeamlessStereoBuffer((arr, n) => {
+            let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
+            for (let i = 0; i < n; i++) {
+              const w = Math.random() * 2 - 1;
+              b0 = 0.99886 * b0 + w * 0.0555179;
+              b1 = 0.99332 * b1 + w * 0.0750759;
+              b2 = 0.96900 * b2 + w * 0.1538520;
+              b3 = 0.86650 * b3 + w * 0.3104856;
+              b4 = 0.55000 * b4 + w * 0.5329522;
+              b5 = -0.7616 * b5 - w * 0.0168980;
+              arr[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + w * 0.5362) * 0.048;
+              b6 = w * 0.115926;
+            }
+          });
+
+          // Brown noise (leaky integrator, DC-centered & crossfaded)
+          this.noiseBuffers.brown = this._makeSeamlessStereoBuffer((arr, n) => {
+            let last = 0.0;
+            for (let i = 0; i < n; i++) {
+              const w = Math.random() * 2 - 1;
+              last = (last + 0.02 * w) / 1.02;
+              arr[i] = last * 2.35;
+            }
+          });
+
+          // Soft white noise for shush & rain detail
+          this.noiseBuffers.white = this._makeSeamlessStereoBuffer((arr, n) => {
+            for (let i = 0; i < n; i++) {
+              arr[i] = (Math.random() * 2 - 1) * 0.42;
+            }
+          });
         }
 
         setMasterVolume(vol) {
@@ -1433,11 +1620,17 @@
           this.fadeGain.gain.setTargetAtTime(clamped, this.ctx.currentTime, 0.12);
         }
 
-        async startAllEnabled() {
+        async startAllEnabled(playSessionCheck) {
           await this.ensureContext();
-          this.fadeGain.gain.cancelScheduledValues(this.ctx.currentTime);
-          this.fadeGain.gain.setValueAtTime(0.01, this.ctx.currentTime);
-          this.fadeGain.gain.linearRampToValueAtTime(1.0, this.ctx.currentTime + 0.6);
+          if (playSessionCheck && !playSessionCheck()) return;
+
+          const now = this.ctx.currentTime;
+          this.pauseGain.gain.cancelScheduledValues(now);
+          this.pauseGain.gain.setValueAtTime(0.001, now);
+          this.pauseGain.gain.linearRampToValueAtTime(1.0, now + 0.55);
+
+          this.fadeGain.gain.cancelScheduledValues(now);
+          this.fadeGain.gain.setValueAtTime(1.0, now);
           this.setMasterVolume(state.masterVolume);
 
           TRACKS.forEach(t => {
@@ -1449,8 +1642,11 @@
           });
         }
 
-        stopAll() {
+        stopAllGentle() {
           if (!this.ctx) return;
+          const now = this.ctx.currentTime;
+          this.pauseGain.gain.cancelScheduledValues(now);
+          this.pauseGain.gain.setTargetAtTime(0.0001, now, 0.09);
           TRACKS.forEach(t => this.stopTrack(t.id));
         }
 
@@ -1458,6 +1654,31 @@
           const entry = this.nodes[id];
           if (!entry || !this.ctx) return;
           entry.gain.gain.setTargetAtTime(vol * entry.scale, this.ctx.currentTime, 0.08);
+        }
+
+        /* Hardware-clock lookahead scheduler helper */
+        _createLookahead(stepFn) {
+          let nextTime = this.ctx.currentTime + 0.04;
+          let active = true;
+          const LOOKAHEAD_SEC = 0.42;
+          const tick = () => {
+            if (!active || !this.ctx) return;
+            const horizon = this.ctx.currentTime + LOOKAHEAD_SEC;
+            // Catch up gracefully if tab slept for a long time without bursting 50 notes
+            if (nextTime < this.ctx.currentTime - 0.25) {
+              nextTime = this.ctx.currentTime + 0.02;
+            }
+            while (nextTime < horizon) {
+              const advance = stepFn(nextTime);
+              nextTime += Math.max(0.08, advance);
+            }
+          };
+          tick();
+          const iv = setInterval(tick, 120);
+          return () => {
+            active = false;
+            clearInterval(iv);
+          };
         }
 
         startTrack(id, vol) {
@@ -1468,7 +1689,7 @@
           }
 
           const trackGain = this.ctx.createGain();
-          trackGain.gain.setValueAtTime(0.001, this.ctx.currentTime);
+          trackGain.gain.setValueAtTime(0.0001, this.ctx.currentTime);
           trackGain.connect(this.fadeGain);
 
           let scale = 0.6;
@@ -1506,35 +1727,45 @@
             const bp = this.ctx.createBiquadFilter();
             bp.type = 'bandpass';
             bp.frequency.value = 1150;
-            bp.Q.value = 0.6;
+            bp.Q.value = 0.55;
             const lp = this.ctx.createBiquadFilter();
             lp.type = 'lowpass';
-            lp.frequency.value = 2600;
+            lp.frequency.value = 2500;
             src.connect(bp);
             bp.connect(lp);
             lp.connect(trackGain);
             src.start();
             cleanup.push(() => { try { src.stop(); } catch (e) {} });
 
-            const dropInterval = setInterval(() => {
-              if (!this.ctx || !this.nodes.rain) return;
-              if (Math.random() > 0.45) return;
-              const now = this.ctx.currentTime;
-              const osc = this.ctx.createOscillator();
-              const g = this.ctx.createGain();
-              osc.type = 'sine';
-              const f = 900 + Math.random() * 900;
-              osc.frequency.setValueAtTime(f, now);
-              osc.frequency.exponentialRampToValueAtTime(f * 0.65, now + 0.06);
-              g.gain.setValueAtTime(0.0001, now);
-              g.gain.linearRampToValueAtTime(0.025, now + 0.01);
-              g.gain.exponentialRampToValueAtTime(0.0001, now + 0.08);
-              osc.connect(g);
-              g.connect(trackGain);
-              osc.start(now);
-              osc.stop(now + 0.09);
-            }, 340);
-            cleanup.push(() => clearInterval(dropInterval));
+            // Soft stereo raindrop plinks via lookahead clock
+            const stopDrops = this._createLookahead((when) => {
+              if (Math.random() <= 0.45) {
+                const osc = this.ctx.createOscillator();
+                const g = this.ctx.createGain();
+                osc.type = 'sine';
+                const f = 850 + Math.random() * 880;
+                osc.frequency.setValueAtTime(f, when);
+                osc.frequency.exponentialRampToValueAtTime(f * 0.65, when + 0.06);
+                g.gain.setValueAtTime(0.0001, when);
+                g.gain.linearRampToValueAtTime(0.022, when + 0.01);
+                g.gain.exponentialRampToValueAtTime(0.0001, when + 0.08);
+
+                if (this.ctx.createStereoPanner) {
+                  const pan = this.ctx.createStereoPanner();
+                  pan.pan.setValueAtTime((Math.random() * 1.4) - 0.7, when);
+                  osc.connect(g);
+                  g.connect(pan);
+                  pan.connect(trackGain);
+                } else {
+                  osc.connect(g);
+                  g.connect(trackGain);
+                }
+                osc.start(when);
+                osc.stop(when + 0.09);
+              }
+              return 0.24 + Math.random() * 0.22;
+            });
+            cleanup.push(stopDrops);
           } else if (id === 'ocean') {
             scale = 0.62;
             const src = this.ctx.createBufferSource();
@@ -1542,17 +1773,17 @@
             src.loop = true;
             const lp = this.ctx.createBiquadFilter();
             lp.type = 'lowpass';
-            lp.frequency.value = 520;
+            lp.frequency.value = 500;
             const waveGain = this.ctx.createGain();
             waveGain.gain.value = 0.55;
 
             const lfo = this.ctx.createOscillator();
             lfo.type = 'sine';
-            lfo.frequency.value = 0.11;
+            lfo.frequency.value = 0.11; // ~9s calm tide breath
             const lfoAmp = this.ctx.createGain();
             lfoAmp.gain.value = 0.38;
             const lfoFilter = this.ctx.createGain();
-            lfoFilter.gain.value = 280;
+            lfoFilter.gain.value = 270;
 
             lfo.connect(lfoAmp);
             lfoAmp.connect(waveGain.gain);
@@ -1583,29 +1814,27 @@
             bg.start();
             cleanup.push(() => { try { bg.stop(); } catch (e) {} });
 
-            const beatPulse = () => {
-              if (!this.ctx || !this.nodes.womb) return;
-              const now = this.ctx.currentTime;
+            // Steady 68 BPM lub-dub on hardware lookahead clock
+            const stopBeat = this._createLookahead((when) => {
               const makeThump = (offset, freq, peak) => {
                 const osc = this.ctx.createOscillator();
                 const g = this.ctx.createGain();
                 osc.type = 'sine';
-                osc.frequency.setValueAtTime(freq, now + offset);
-                osc.frequency.exponentialRampToValueAtTime(34, now + offset + 0.18);
-                g.gain.setValueAtTime(0.0001, now + offset);
-                g.gain.linearRampToValueAtTime(peak, now + offset + 0.03);
-                g.gain.exponentialRampToValueAtTime(0.0001, now + offset + 0.24);
+                osc.frequency.setValueAtTime(freq, when + offset);
+                osc.frequency.exponentialRampToValueAtTime(34, when + offset + 0.18);
+                g.gain.setValueAtTime(0.0001, when + offset);
+                g.gain.linearRampToValueAtTime(peak, when + offset + 0.032);
+                g.gain.exponentialRampToValueAtTime(0.0001, when + offset + 0.24);
                 osc.connect(g);
                 g.connect(trackGain);
-                osc.start(now + offset);
-                osc.stop(now + offset + 0.26);
+                osc.start(when + offset);
+                osc.stop(when + offset + 0.26);
               };
               makeThump(0.0, 68, 0.72);
               makeThump(0.24, 56, 0.45);
-            };
-            beatPulse();
-            const iv = setInterval(beatPulse, 882);
-            cleanup.push(() => clearInterval(iv));
+              return 0.882; // 68 BPM
+            });
+            cleanup.push(stopBeat);
           } else if (id === 'shush') {
             scale = 0.48;
             const src = this.ctx.createBufferSource();
@@ -1613,7 +1842,7 @@
             src.loop = true;
             const bp = this.ctx.createBiquadFilter();
             bp.type = 'bandpass';
-            bp.frequency.value = 1750;
+            bp.frequency.value = 1720;
             bp.Q.value = 1.6;
             const envGain = this.ctx.createGain();
             envGain.gain.value = 0.001;
@@ -1624,19 +1853,16 @@
             src.start();
             cleanup.push(() => { try { src.stop(); } catch (e) {} });
 
-            const doShush = () => {
-              if (!this.ctx || !this.nodes.shush) return;
-              const now = this.ctx.currentTime;
-              envGain.gain.cancelScheduledValues(now);
-              envGain.gain.setValueAtTime(0.001, now);
-              envGain.gain.linearRampToValueAtTime(0.55, now + 0.25);
-              envGain.gain.exponentialRampToValueAtTime(0.001, now + 0.95);
-            };
-            doShush();
-            const iv = setInterval(doShush, 1550);
-            cleanup.push(() => clearInterval(iv));
+            const stopShush = this._createLookahead((when) => {
+              envGain.gain.setValueAtTime(0.001, when);
+              envGain.gain.linearRampToValueAtTime(0.55, when + 0.26);
+              envGain.gain.exponentialRampToValueAtTime(0.001, when + 0.98);
+              return 1.55;
+            });
+            cleanup.push(stopShush);
           } else if (id === 'musicbox') {
             scale = 0.46;
+            if (this.ambienceSend) trackGain.connect(this.ambienceSend);
             const notes = [
               523.25, 523.25, 783.99, 783.99, 880.00, 880.00, 783.99, 0,
               698.46, 698.46, 659.25, 659.25, 587.33, 587.33, 523.25, 0,
@@ -1644,47 +1870,46 @@
               783.99, 783.99, 698.46, 698.46, 659.25, 659.25, 587.33, 0
             ];
             let step = 0;
-            const playNote = () => {
-              if (!this.ctx || !this.nodes.musicbox) return;
+            const stopMusic = this._createLookahead((when) => {
               const freq = notes[step % notes.length];
               step++;
-              if (!freq) return;
-              const now = this.ctx.currentTime;
-              const osc1 = this.ctx.createOscillator();
-              const osc2 = this.ctx.createOscillator();
-              const g = this.ctx.createGain();
-              const lp = this.ctx.createBiquadFilter();
-              lp.type = 'lowpass';
-              lp.frequency.value = 3200;
+              if (freq > 0) {
+                const osc1 = this.ctx.createOscillator();
+                const osc2 = this.ctx.createOscillator();
+                const g = this.ctx.createGain();
+                const lp = this.ctx.createBiquadFilter();
+                lp.type = 'lowpass';
+                lp.frequency.value = 3000;
 
-              osc1.type = 'sine';
-              osc1.frequency.setValueAtTime(freq, now);
-              osc2.type = 'triangle';
-              osc2.frequency.setValueAtTime(freq * 2, now);
+                osc1.type = 'sine';
+                osc1.frequency.setValueAtTime(freq, when);
+                osc2.type = 'triangle';
+                osc2.frequency.setValueAtTime(freq * 2, when);
 
-              const g2 = this.ctx.createGain();
-              g2.gain.value = 0.14;
+                const g2 = this.ctx.createGain();
+                g2.gain.value = 0.13;
 
-              g.gain.setValueAtTime(0.0001, now);
-              g.gain.linearRampToValueAtTime(0.45, now + 0.015);
-              g.gain.exponentialRampToValueAtTime(0.0001, now + 1.55);
+                g.gain.setValueAtTime(0.0001, when);
+                g.gain.linearRampToValueAtTime(0.44, when + 0.016);
+                g.gain.exponentialRampToValueAtTime(0.0001, when + 1.55);
 
-              osc1.connect(lp);
-              osc2.connect(g2);
-              g2.connect(lp);
-              lp.connect(g);
-              g.connect(trackGain);
+                osc1.connect(lp);
+                osc2.connect(g2);
+                g2.connect(lp);
+                lp.connect(g);
+                g.connect(trackGain);
 
-              osc1.start(now);
-              osc2.start(now);
-              osc1.stop(now + 1.65);
-              osc2.stop(now + 1.65);
-            };
-            playNote();
-            const iv = setInterval(playNote, 940);
-            cleanup.push(() => clearInterval(iv));
+                osc1.start(when);
+                osc2.start(when);
+                osc1.stop(when + 1.65);
+                osc2.stop(when + 1.65);
+              }
+              return 0.94;
+            });
+            cleanup.push(stopMusic);
           } else if (id === 'lullaby') {
             scale = 0.50;
+            if (this.ambienceSend) trackGain.connect(this.ambienceSend);
             const melody = [
               { f: 329.63, b: 0.5 }, { f: 329.63, b: 0.5 }, { f: 392.00, b: 1.5 }, { f: 329.63, b: 0.5 },
               { f: 329.63, b: 1.0 }, { f: 392.00, b: 1.5 }, { f: 0, b: 0.5 },
@@ -1696,13 +1921,10 @@
               { f: 392.00, b: 1.0 }, { f: 493.88, b: 1.0 }, { f: 523.25, b: 2.0 }, { f: 0, b: 1.0 }
             ];
             let idx = 0;
-            let timerId = null;
-            const scheduleNext = () => {
-              if (!this.ctx || !this.nodes.lullaby) return;
+            const stopLullaby = this._createLookahead((when) => {
               const item = melody[idx % melody.length];
               idx++;
               if (item.f > 0) {
-                const now = this.ctx.currentTime;
                 const osc = this.ctx.createOscillator();
                 const sub = this.ctx.createOscillator();
                 const lp = this.ctx.createBiquadFilter();
@@ -1710,18 +1932,18 @@
                 const subG = this.ctx.createGain();
 
                 osc.type = 'triangle';
-                osc.frequency.setValueAtTime(item.f, now);
+                osc.frequency.setValueAtTime(item.f, when);
                 sub.type = 'sine';
-                sub.frequency.setValueAtTime(item.f * 0.5, now);
+                sub.frequency.setValueAtTime(item.f * 0.5, when);
                 subG.gain.value = 0.28;
 
                 lp.type = 'lowpass';
-                lp.frequency.setValueAtTime(1100, now);
-                lp.frequency.exponentialRampToValueAtTime(420, now + 1.8);
+                lp.frequency.setValueAtTime(1080, when);
+                lp.frequency.exponentialRampToValueAtTime(410, when + 1.8);
 
-                g.gain.setValueAtTime(0.0001, now);
-                g.gain.linearRampToValueAtTime(0.42, now + 0.045);
-                g.gain.exponentialRampToValueAtTime(0.0001, now + 2.1);
+                g.gain.setValueAtTime(0.0001, when);
+                g.gain.linearRampToValueAtTime(0.42, when + 0.048);
+                g.gain.exponentialRampToValueAtTime(0.0001, when + 2.15);
 
                 osc.connect(lp);
                 sub.connect(subG);
@@ -1729,15 +1951,14 @@
                 lp.connect(g);
                 g.connect(trackGain);
 
-                osc.start(now);
-                sub.start(now);
-                osc.stop(now + 2.2);
-                sub.stop(now + 2.2);
+                osc.start(when);
+                sub.start(when);
+                osc.stop(when + 2.25);
+                sub.stop(when + 2.25);
               }
-              timerId = setTimeout(scheduleNext, item.b * 960);
-            };
-            scheduleNext();
-            cleanup.push(() => { if (timerId) clearTimeout(timerId); });
+              return item.b * 0.96;
+            });
+            cleanup.push(stopLullaby);
           }
 
           trackGain.gain.setTargetAtTime(vol * scale, this.ctx.currentTime, 0.14);
@@ -1750,13 +1971,13 @@
           delete this.nodes[id];
           if (this.ctx) {
             try {
-              entry.gain.gain.setTargetAtTime(0.0001, this.ctx.currentTime, 0.06);
+              entry.gain.gain.setTargetAtTime(0.0001, this.ctx.currentTime, 0.08);
             } catch (e) {}
           }
           setTimeout(() => {
             entry.cleanup.forEach(fn => fn());
             try { entry.gain.disconnect(); } catch (e) {}
-          }, 260);
+          }, 340);
         }
 
         getEnergyLevel() {
@@ -1773,6 +1994,10 @@
 
       /* ======================== DOM References ======================== */
       const appRoot = document.getElementById('appRoot');
+      const metaThemeColor = document.getElementById('metaThemeColor');
+      const themeToggleBtn = document.getElementById('themeToggleBtn');
+      const themeIconWrap = document.getElementById('themeIconWrap');
+      const themeLabel = document.getElementById('themeLabel');
       const playToggleBtn = document.getElementById('playToggleBtn');
       const playIcon = document.getElementById('playIcon');
       const countdownDisplay = document.getElementById('countdownDisplay');
@@ -1800,6 +2025,7 @@
       const nightLightGlow = document.getElementById('nightLightGlow');
       const nlTimeDisplay = document.getElementById('nlTimeDisplay');
       const nlAgeLabel = document.getElementById('nlAgeLabel');
+      const nlMixLabel = document.getElementById('nlMixLabel');
       const nlStatusLabel = document.getElementById('nlStatusLabel');
       const nlBrightnessSlider = document.getElementById('nlBrightnessSlider');
       const nlBreatheToggleBtn = document.getElementById('nlBreatheToggleBtn');
@@ -1808,7 +2034,7 @@
       const waveCanvas = document.getElementById('waveCanvas');
       const toastEl = document.getElementById('toast');
 
-      /* ======================== Helpers ======================== */
+      /* ======================== Helpers & Storage ======================== */
       let toastTimer = null;
       function showToast(msg) {
         toastEl.textContent = msg;
@@ -1825,6 +2051,15 @@
         const rem = s % 60;
         const pad = n => String(n).padStart(2, '0');
         return h > 0 ? `${h}:${pad(m)}:${pad(rem)}` : `${pad(m)}:${pad(rem)}`;
+      }
+
+      function formatTimeHtml(sec) {
+        if (state.timerTotalSec === 0) return '持续播放';
+        return formatTime(sec).replace(/:/g, '<span class="time-colon">:</span>');
+      }
+
+      function formatPctHtml(pct) {
+        return `${pct}<span class="pct-unit">%</span>`;
       }
 
       function getEnabledTracks() {
@@ -1859,6 +2094,61 @@
         } catch (e) {}
       }
 
+      function persistSession() {
+        try {
+          const payload = {
+            theme: state.theme,
+            currentAgeId: state.currentAgeId,
+            masterVolume: Number(state.masterVolume.toFixed(2)),
+            timerMinutes: state.timerTotalSec === 0 ? 0 : Math.round(state.timerTotalSec / 60),
+            fadeDurationSec: state.fadeDurationSec,
+            tracks: state.tracks,
+            nlBrightness: state.nlBrightness,
+            nlBreathing: state.nlBreathing
+          };
+          localStorage.setItem(SESSION_KEY, JSON.stringify(payload));
+        } catch (e) {}
+      }
+
+      function restoreSession() {
+        try {
+          const raw = localStorage.getItem(SESSION_KEY);
+          if (!raw) return false;
+          const s = JSON.parse(raw);
+          if (!s || typeof s !== 'object') return false;
+          if (s.theme === 'dusk' || s.theme === 'mist') state.theme = s.theme;
+          if (AGE_PRESETS.some(p => p.id === s.currentAgeId)) state.currentAgeId = s.currentAgeId;
+          if (typeof s.masterVolume === 'number') state.masterVolume = Math.max(0, Math.min(1, s.masterVolume));
+          if (typeof s.timerMinutes === 'number') {
+            const m = Math.max(0, Math.min(240, s.timerMinutes));
+            state.timerTotalSec = m * 60;
+            state.timerRemainSec = m * 60;
+          }
+          if ([15, 30, 60, 120].includes(Number(s.fadeDurationSec))) {
+            state.fadeDurationSec = Number(s.fadeDurationSec);
+            fadeSelect.value = String(state.fadeDurationSec);
+          }
+          if (typeof s.nlBrightness === 'number') {
+            state.nlBrightness = Math.max(15, Math.min(100, s.nlBrightness));
+            nlBrightnessSlider.value = String(state.nlBrightness);
+          }
+          if (typeof s.nlBreathing === 'boolean') state.nlBreathing = s.nlBreathing;
+          if (s.tracks && typeof s.tracks === 'object') {
+            TRACKS.forEach(t => {
+              const saved = s.tracks[t.id];
+              if (saved && typeof saved === 'object') {
+                state.tracks[t.id].enabled = Boolean(saved.enabled);
+                if (typeof saved.volume === 'number') {
+                  state.tracks[t.id].volume = Math.max(0.05, Math.min(1, saved.volume));
+                }
+              }
+            });
+            return true;
+          }
+        } catch (e) {}
+        return false;
+      }
+
       function escapeHtml(str) {
         return String(str)
           .replace(/&/g, '&amp;')
@@ -1867,22 +2157,97 @@
           .replace(/"/g, '&quot;');
       }
 
+      /* ======================== System MediaSession & WakeLock ======================== */
+      let wakeLockSentinel = null;
+      async function syncWakeLock() {
+        if (!('wakeLock' in navigator)) return;
+        const shouldHold = state.nightLightOpen || state.isPlaying;
+        try {
+          if (shouldHold && !wakeLockSentinel && document.visibilityState === 'visible') {
+            wakeLockSentinel = await navigator.wakeLock.request('screen');
+            wakeLockSentinel.addEventListener('release', () => {
+              wakeLockSentinel = null;
+            });
+          } else if (!shouldHold && wakeLockSentinel) {
+            await wakeLockSentinel.release();
+            wakeLockSentinel = null;
+          }
+        } catch (e) {}
+      }
+
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') syncWakeLock();
+      });
+
+      function syncMediaSession() {
+        if (!('mediaSession' in navigator)) return;
+        try {
+          const list = getEnabledTracks();
+          const mixText = list.length ? list.map(t => t.name).join(' · ') : '婴儿助眠声景';
+          const cur = AGE_PRESETS.find(p => p.id === state.currentAgeId);
+          if (typeof MediaMetadata !== 'undefined') {
+            navigator.mediaSession.metadata = new MediaMetadata({
+              title: mixText,
+              artist: '小眠',
+              album: cur ? `${cur.range} · ${cur.tag}` : '白噪音与摇篮曲'
+            });
+          }
+          navigator.mediaSession.playbackState = state.isPlaying ? 'playing' : 'paused';
+        } catch (e) {}
+      }
+
+      if ('mediaSession' in navigator) {
+        try {
+          navigator.mediaSession.setActionHandler('play', () => { if (!state.isPlaying) togglePlay(); });
+          navigator.mediaSession.setActionHandler('pause', () => { if (state.isPlaying) togglePlay(); });
+          navigator.mediaSession.setActionHandler('stop', () => { if (state.isPlaying) pausePlayback(false); });
+        } catch (e) {}
+      }
+
+      /* ======================== Theme Switching (晨雾 / 暮色) ======================== */
+      function syncThemeUI() {
+        document.documentElement.setAttribute('data-theme', state.theme);
+        const isDusk = state.theme === 'dusk';
+        themeIconWrap.innerHTML = isDusk ? SUN_SVG : DUSK_SVG;
+        themeLabel.textContent = isDusk ? '晨雾' : '暮色';
+        if (metaThemeColor) {
+          metaThemeColor.setAttribute('content', state.nightLightOpen ? '#070504' : (isDusk ? '#111917' : '#f2f4f0'));
+        }
+      }
+
+      themeToggleBtn.addEventListener('click', () => {
+        state.theme = state.theme === 'mist' ? 'dusk' : 'mist';
+        syncThemeUI();
+        persistSession();
+      });
+
       /* ======================== Rendering ======================== */
       function renderNowPlayingSummary() {
         const list = getEnabledTracks();
         if (!list.length) {
           nowPlayingMix.textContent = '尚未开启声景，点按下方声景块即可开启';
+          nlMixLabel.textContent = '未开启声景';
         } else {
-          nowPlayingMix.textContent = list.map(t => t.name).join(' · ');
+          const summary = list.map(t => t.name).join(' · ');
+          nowPlayingMix.textContent = summary;
+          nlMixLabel.textContent = summary;
         }
         activeTrackCount.textContent = `点按开关 · 滑动调音（${list.length} / ${TRACKS.length}）`;
+        syncMediaSession();
       }
 
       function renderAgePresets() {
         ageGrid.innerHTML = AGE_PRESETS.map(p => {
           const active = state.currentAgeId === p.id;
           return `
-            <button type="button" role="tab" class="age-tab" aria-selected="${active}" data-age="${p.id}">
+            <button
+              type="button"
+              role="tab"
+              class="age-tab"
+              aria-selected="${active}"
+              tabindex="${active ? '0' : '-1'}"
+              data-age="${p.id}"
+            >
               <span class="age-range">${p.range}</span>
               <span class="age-stage-name">${p.tag}</span>
             </button>
@@ -1912,7 +2277,7 @@
                   ${TRACK_ICONS[t.id]}
                   <span class="pad-name">${t.name}</span>
                 </span>
-                <span class="pad-state" data-vol-label="${t.id}">${st.enabled ? pct + '%' : '关'}</span>
+                <span class="pad-state" data-vol-label="${t.id}">${st.enabled ? formatPctHtml(pct) : '关'}</span>
               </button>
               <div class="pad-bottom">
                 <span class="pad-cue">${t.meta}</span>
@@ -1935,11 +2300,18 @@
       }
 
       function renderTimerUI() {
-        const formatted = formatTime(state.timerRemainSec);
-        countdownDisplay.textContent = formatted;
-        nlTimeDisplay.textContent = state.timerTotalSec === 0 ? '∞' : formatted;
+        const isContinuous = state.timerTotalSec === 0;
+        countdownDisplay.classList.toggle('is-text-mode', isContinuous);
+        countdownDisplay.innerHTML = formatTimeHtml(state.timerRemainSec);
+        nlTimeDisplay.innerHTML = isContinuous ? '∞' : formatTimeHtml(state.timerRemainSec);
 
-        if (state.timerTotalSec === 0) {
+        if (state.isPlaying) {
+          document.title = isContinuous ? '播放中 · 小眠' : `${formatTime(state.timerRemainSec)} · 小眠`;
+        } else {
+          document.title = '小眠';
+        }
+
+        if (isContinuous) {
           timerProgressBar.style.transform = 'scaleX(1)';
           countdownSub.textContent = state.isPlaying ? '正在持续安抚，需手动暂停' : '已设为持续播放';
         } else {
@@ -1953,7 +2325,7 @@
         }
 
         const chips = timerChipGrid.querySelectorAll('.t-seg');
-        const totalMin = state.timerTotalSec === 0 ? 0 : Math.round(state.timerTotalSec / 60);
+        const totalMin = isContinuous ? 0 : Math.round(state.timerTotalSec / 60);
         chips.forEach(c => {
           const m = Number(c.dataset.min);
           const isActive = m === totalMin && state.timerTotalSec % 60 === 0;
@@ -1966,11 +2338,13 @@
         playIcon.innerHTML = state.isPlaying ? PAUSE_SVG : PLAY_SVG;
         playToggleBtn.setAttribute('aria-label', state.isPlaying ? '暂停播放' : '开始播放');
         nlStatusLabel.textContent = state.isPlaying ? '播放中 · 夜灯防误触' : '已暂停 · 夜灯防误触';
+        syncMediaSession();
+        syncWakeLock();
       }
 
       function renderVolumeSafety() {
         const pct = Math.round(state.masterVolume * 100);
-        masterVolText.textContent = `${pct}%`;
+        masterVolText.innerHTML = formatPctHtml(pct);
         masterVolSlider.value = String(pct);
         syncSliderFill(masterVolSlider);
         if (pct > 75) {
@@ -2022,6 +2396,7 @@
         setTimerMinutes(preset.defaultMinutes, true);
         renderAgePresets();
         renderTracks();
+        persistSession();
 
         if (state.isPlaying) {
           TRACKS.forEach(t => {
@@ -2044,34 +2419,41 @@
           audio.setFadeMultiplier(1.0);
         }
         renderTimerUI();
+        persistSession();
         if (!silent) {
           showToast(m === 0 ? '已设为持续播放' : `已定时 ${m} 分钟`);
         }
       }
 
+      let playSessionToken = 0;
       async function togglePlay() {
         if (!state.isPlaying) {
           if (getEnabledCount() === 0) {
             state.tracks.brown.enabled = true;
             renderTracks();
+            persistSession();
           }
           if (state.timerTotalSec > 0 && state.timerRemainSec <= 0) {
             state.timerRemainSec = state.timerTotalSec;
           }
           state.isPlaying = true;
-          await audio.startAllEnabled();
-          startCountdownLoop();
+          const myToken = ++playSessionToken;
           renderPlayState();
           renderTimerUI();
+          await audio.startAllEnabled(() => state.isPlaying && playSessionToken === myToken);
+          if (state.isPlaying && playSessionToken === myToken) {
+            startCountdownLoop();
+          }
         } else {
           pausePlayback(false);
         }
       }
 
       function pausePlayback(completed) {
+        playSessionToken++;
         state.isPlaying = false;
         stopCountdownLoop();
-        audio.stopAll();
+        audio.stopAllGentle();
         renderPlayState();
         renderTimerUI();
         if (completed) {
@@ -2127,6 +2509,10 @@
           wavePhase += state.isPlaying ? 0.022 : 0.005;
         }
 
+        const isDusk = state.theme === 'dusk';
+        const colA = isDusk ? 'rgba(116, 180, 162, 0.085)' : 'rgba(33, 82, 70, 0.065)';
+        const colB = isDusk ? 'rgba(116, 180, 162, 0.13)' : 'rgba(33, 82, 70, 0.095)';
+
         const drawRibbon = (baseY, amp, freq, speed, fillStyle) => {
           wCtx.beginPath();
           wCtx.moveTo(0, h);
@@ -2144,8 +2530,8 @@
         };
 
         const boost = state.isPlaying ? (1 + energy * 2.2) : 0.45;
-        drawRibbon(h * 0.46, 12 * boost, 2.2, 0.85, 'rgba(33, 82, 70, 0.065)');
-        drawRibbon(h * 0.62, 9 * boost, 3.1, -1.05, 'rgba(33, 82, 70, 0.095)');
+        drawRibbon(h * 0.46, 12 * boost, 2.2, 0.85, colA);
+        drawRibbon(h * 0.62, 9 * boost, 3.1, -1.05, colB);
 
         if (!prefersReduced) {
           requestAnimationFrame(drawMistHorizon);
@@ -2156,6 +2542,10 @@
       playToggleBtn.addEventListener('click', togglePlay);
 
       window.addEventListener('keydown', e => {
+        if (e.key === 'Escape' && state.nightLightOpen) {
+          closeNightLight();
+          return;
+        }
         if (e.code === 'Space' && !state.nightLightOpen) {
           const tag = document.activeElement && document.activeElement.tagName;
           if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || tag === 'BUTTON') return;
@@ -2168,6 +2558,7 @@
         state.masterVolume = Number(e.target.value) / 100;
         audio.setMasterVolume(state.masterVolume);
         renderVolumeSafety();
+        persistSession();
       });
 
       timerChipGrid.addEventListener('click', e => {
@@ -2176,7 +2567,7 @@
         setTimerMinutes(Number(btn.dataset.min), false);
       });
 
-      applyCustomTimerBtn.addEventListener('click', () => {
+      function submitCustomTimer() {
         const val = Number(customMinInput.value);
         if (!val || val < 1 || val > 240) {
           showToast('请输入 1 到 240 之间的分钟数');
@@ -2184,6 +2575,15 @@
         }
         setTimerMinutes(val, false);
         customMinInput.value = '';
+        customMinInput.blur();
+      }
+
+      applyCustomTimerBtn.addEventListener('click', submitCustomTimer);
+      customMinInput.addEventListener('keydown', e => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          submitCustomTimer();
+        }
       });
 
       extendTimerBtn.addEventListener('click', () => {
@@ -2197,12 +2597,14 @@
           audio.setFadeMultiplier(1.0);
         }
         renderTimerUI();
+        persistSession();
         showToast('已延长 10 分钟');
       });
 
       fadeSelect.addEventListener('change', e => {
         state.fadeDurationSec = Number(e.target.value);
         renderTimerUI();
+        persistSession();
         showToast(`停止前 ${state.fadeDurationSec} 秒渐弱`);
       });
 
@@ -2212,8 +2614,24 @@
         applyAgePreset(card.dataset.age, false);
       });
 
+      // Accessible Left/Right arrow navigation on age tablist
+      ageGrid.addEventListener('keydown', e => {
+        if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return;
+        e.preventDefault();
+        const curIdx = AGE_PRESETS.findIndex(p => p.id === state.currentAgeId);
+        let nextIdx = curIdx;
+        if (e.key === 'ArrowRight') nextIdx = (curIdx + 1) % AGE_PRESETS.length;
+        else if (e.key === 'ArrowLeft') nextIdx = (curIdx - 1 + AGE_PRESETS.length) % AGE_PRESETS.length;
+        else if (e.key === 'Home') nextIdx = 0;
+        else if (e.key === 'End') nextIdx = AGE_PRESETS.length - 1;
+        applyAgePreset(AGE_PRESETS[nextIdx].id, false);
+        const targetTab = ageGrid.querySelector(`[data-age="${AGE_PRESETS[nextIdx].id}"]`);
+        if (targetTab) targetTab.focus();
+      });
+
       resetDefaultBtn.addEventListener('click', () => {
-        applyAgePreset(state.currentAgeId, false);
+        applyAgePreset(state.currentAgeId, true);
+        showToast('已恢复当前月龄默认配比');
       });
 
       tracksGrid.addEventListener('click', e => {
@@ -2229,6 +2647,7 @@
         }
         renderTracks();
         renderPlayState();
+        persistSession();
       });
 
       tracksGrid.addEventListener('input', e => {
@@ -2241,7 +2660,7 @@
         syncSliderFill(slider);
 
         const label = tracksGrid.querySelector(`[data-vol-label="${id}"]`);
-        if (label) label.textContent = `${pct}%`;
+        if (label) label.innerHTML = formatPctHtml(pct);
         const fill = tracksGrid.querySelector(`[data-pad-fill="${id}"]`);
         if (fill) fill.style.width = `${pct}%`;
 
@@ -2258,9 +2677,10 @@
         } else if (state.isPlaying) {
           audio.updateTrackVolume(id, vol);
         }
+        persistSession();
       });
 
-      savePresetBtn.addEventListener('click', () => {
+      function submitSavePreset() {
         const name = presetNameInput.value.trim();
         if (!name) {
           showToast('请先输入组合名称');
@@ -2283,8 +2703,17 @@
         state.savedPresets = state.savedPresets.slice(0, 8);
         persistSavedPresets();
         presetNameInput.value = '';
+        presetNameInput.blur();
         renderSavedPresets();
         showToast(`已收藏「${name}」`);
+      }
+
+      savePresetBtn.addEventListener('click', submitSavePreset);
+      presetNameInput.addEventListener('keydown', e => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          submitSavePreset();
+        }
       });
 
       savedPresetsRow.addEventListener('click', e => {
@@ -2302,6 +2731,7 @@
           });
           setTimerMinutes(p.minutes, true);
           renderTracks();
+          persistSession();
           if (state.isPlaying) {
             TRACKS.forEach(t => {
               if (state.tracks[t.id].enabled) audio.startTrack(t.id, state.tracks[t.id].volume);
@@ -2330,6 +2760,17 @@
         nlBreatheToggleBtn.textContent = `呼吸微光：${state.nlBreathing ? '开' : '关'}`;
       }
 
+      function closeNightLight() {
+        cancelUnlockHold();
+        state.nightLightOpen = false;
+        nightLightOverlay.classList.remove('open');
+        nightLightOverlay.setAttribute('aria-hidden', 'true');
+        document.documentElement.style.overflow = '';
+        document.body.style.overflow = '';
+        syncThemeUI();
+        syncWakeLock();
+      }
+
       openNightLightBtn.addEventListener('click', () => {
         state.nightLightOpen = true;
         nightLightOverlay.classList.add('open');
@@ -2338,16 +2779,20 @@
         document.body.style.overflow = 'hidden';
         openNightLightBtn.blur();
         updateNightLightStyle();
+        syncThemeUI();
+        syncWakeLock();
       });
 
       nlBrightnessSlider.addEventListener('input', e => {
         state.nlBrightness = Number(e.target.value);
         updateNightLightStyle();
+        persistSession();
       });
 
       nlBreatheToggleBtn.addEventListener('click', () => {
         state.nlBreathing = !state.nlBreathing;
         updateNightLightStyle();
+        persistSession();
       });
 
       let holdRaf = null;
@@ -2362,12 +2807,7 @@
           const pct = Math.min(100, ((now - holdStart) / HOLD_MS) * 100);
           unlockFill.style.width = `${pct}%`;
           if (pct >= 100) {
-            cancelUnlockHold();
-            state.nightLightOpen = false;
-            nightLightOverlay.classList.remove('open');
-            nightLightOverlay.setAttribute('aria-hidden', 'true');
-            document.documentElement.style.overflow = '';
-            document.body.style.overflow = '';
+            closeNightLight();
             return;
           }
           holdRaf = requestAnimationFrame(tick);
@@ -2391,7 +2831,14 @@
 
       /* ======================== Init ======================== */
       loadSavedPresets();
-      applyAgePreset('0-3m', true);
+      const hadSession = restoreSession();
+      if (!hadSession) {
+        applyAgePreset('0-3m', true);
+      } else {
+        renderAgePresets();
+        renderTracks();
+      }
+      syncThemeUI();
       renderVolumeSafety();
       renderSavedPresets();
       renderPlayState();
