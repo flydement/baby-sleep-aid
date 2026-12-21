@@ -1,0 +1,85 @@
+name: Upload Zip to Deploy & Release
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'baby-sleep-aid.zip'
+      - 'uploads/**.zip'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: 'pages-zip-deploy'
+  cancel-in-progress: true
+
+jobs:
+  build-and-release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Locate and unzip latest package
+        id: unpack
+        run: |
+          set -e
+          ZIP_FILE=""
+          if [ -f "baby-sleep-aid.zip" ]; then
+            ZIP_FILE="baby-sleep-aid.zip"
+          else
+            ZIP_FILE=$(ls -t uploads/*.zip 2>/dev/null | head -n 1 || true)
+          fi
+
+          if [ -z "$ZIP_FILE" ]; then
+            echo "No .zip package found in root (baby-sleep-aid.zip) or uploads/."
+            exit 1
+          fi
+
+          echo "zip_file=$ZIP_FILE" >> "$GITHUB_OUTPUT"
+          rm -rf _site
+          mkdir -p _site
+          unzip -o "$ZIP_FILE" -d _site
+
+          # If the zip contains a single nested folder with index.html, flatten it
+          if [ ! -f "_site/index.html" ]; then
+            NESTED=$(find _site -maxdepth 2 -name "index.html" | head -n 1 || true)
+            if [ -n "$NESTED" ]; then
+              NESTED_DIR=$(dirname "$NESTED")
+              mv "$NESTED_DIR"/* _site/
+            fi
+          fi
+
+      - name: Setup GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: '_site'
+
+      - name: Create GitHub Release for this iteration
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="v$(date +'%Y.%m.%d-%H%M')"
+          gh release create "$TAG" "${{ steps.unpack.outputs.zip_file }}" \
+            --title "Release $TAG" \
+            --notes "Automated iteration deployed from ${{ steps.unpack.outputs.zip_file }}." \
+            || true
+
+  deploy:
+    needs: build-and-release
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
