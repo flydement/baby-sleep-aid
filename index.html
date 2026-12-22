@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="theme-color" content="#f1ecdf" id="metaThemeColor" />
+  <meta name="theme-color" content="#fbf5ec" id="metaThemeColor" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="小眠" />
@@ -11,7 +11,7 @@
   <meta name="description" content="0-6 岁婴幼儿与儿童床头白噪音、摇篮曲与分龄安睡助手，内置实时双声道声景合成与暗房夜灯。" />
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png" />
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23213a31'/%3E%3Cpath d='M36 16a16 16 0 1 0 12 26.5A14 14 0 0 1 36 16z' fill='%23f4ecdd'/%3E%3C/svg%3E" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='18' fill='%232c3560'/%3E%3Cpath d='M36 16a16 16 0 1 0 12 26.5A14 14 0 0 1 36 16z' fill='%23ffe0a1'/%3E%3Ccircle cx='45' cy='20' r='2' fill='%23ffe0a1'/%3E%3C/svg%3E" />
   <script>
     (function () {
       try {
@@ -25,7 +25,7 @@
         }
         document.documentElement.setAttribute('data-theme', theme);
         var meta = document.getElementById('metaThemeColor');
-        if (meta) meta.setAttribute('content', theme === 'dusk' ? '#141a17' : '#f1ecdf');
+        if (meta) meta.setAttribute('content', theme === 'dusk' ? '#10142a' : '#fbf5ec');
       } catch (e) {}
     })();
   </script>
@@ -36,8 +36,14 @@
   <div class="shell" id="appRoot">
     <header class="topbar">
       <div class="brand">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 64 64" fill="none">
+            <path d="M36 16a16 16 0 1 0 12 26.5A14 14 0 0 1 36 16z" fill="#ffe0a1"/>
+            <circle cx="46" cy="19" r="2.2" fill="#ffe0a1"/>
+            <circle cx="19" cy="25" r="1.4" fill="#ffe0a1" opacity="0.65"/>
+          </svg>
+        </span>
         <h1 class="brand-wordmark">小眠</h1>
-        <span class="brand-seal" aria-hidden="true">眠</span>
         <span class="brand-tagline">婴幼儿与儿童助眠声景</span>
       </div>
       <div class="top-actions">
@@ -59,7 +65,11 @@
       <div class="left-rail">
         <section class="stage stage-section" id="stageCard" aria-label="播放状态与倒计时">
           <canvas class="mist-canvas" id="waveCanvas" width="640" height="184" aria-hidden="true"></canvas>
-          <p class="stage-eyebrow" aria-hidden="true"><span>今夜声景</span><span>NO. 01</span></p>
+          <svg class="stage-moon" viewBox="0 0 64 64" aria-hidden="true">
+            <path d="M36 16a16 16 0 1 0 12 26.5A14 14 0 0 1 36 16z" fill="currentColor"/>
+            <circle cx="46" cy="19" r="2.2" fill="currentColor"/>
+            <circle cx="19" cy="25" r="1.4" fill="currentColor" opacity="0.65"/>
+          </svg>
           <div class="stage-main">
             <div class="timepiece">
               <div class="countdown" id="countdownDisplay" aria-live="off">45:00</div>
@@ -180,7 +190,7 @@
             <h2>八轨声景</h2>
             <div class="sec-head-tools">
               <button type="button" class="inline-btn" id="previewModeBtn" aria-pressed="false">试听</button>
-              <span class="sec-meta" id="activeTrackCount">点按开关 · 滑动调音（3 / 8）</span>
+              <span class="sec-meta" id="activeTrackCount">已开启 3 / 8</span>
             </div>
           </div>
           <div class="pad-matrix" id="tracksGrid"></div>
@@ -190,7 +200,7 @@
         <section class="scene-section" aria-label="场景配方">
           <div class="sec-head">
             <h2>场景配方</h2>
-            <span class="sec-meta" id="sceneStatusMeta">一键匹配声景与柔音</span>
+            <span class="sec-meta" id="sceneStatusMeta">一键切换声景与柔音</span>
           </div>
           <div class="scene-strip" id="sceneStrip" role="group" aria-label="常见哄睡场景配方"></div>
         </section>

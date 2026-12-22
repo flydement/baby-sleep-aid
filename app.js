@@ -482,7 +482,7 @@
     themeIconWrap.innerHTML = isDusk ? SUN_SVG : DUSK_SVG;
     themeLabel.textContent = isDusk ? '晨雾' : '暮色';
     if (metaThemeColor) {
-      metaThemeColor.setAttribute('content', state.nightLightOpen ? '#070504' : (isDusk ? '#141a17' : '#f1ecdf'));
+      metaThemeColor.setAttribute('content', state.nightLightOpen ? '#070504' : (isDusk ? '#10142a' : '#fbf5ec'));
     }
     if (prefersReduced) drawMistHorizonFrame();
   }
@@ -639,7 +639,7 @@
       nowPlayingMix.textContent = summary;
       nlMixLabel.textContent = summary;
     }
-    activeTrackCount.textContent = list.length ? `已开 ${list.length} / ${TRACKS.length}` : '尚未开启';
+    activeTrackCount.textContent = list.length ? `已开启 ${list.length} / ${TRACKS.length}` : '尚未开启';
     if (miniMix) {
       miniMix.textContent = list.length ? summary : '尚未开启声景';
     }
@@ -697,7 +697,7 @@
       const warmText = activeRecipe.toneWarmth === 'deep' ? ' · 夜深柔音' : '';
       sceneStatusMeta.textContent = `${activeRecipe.name} · ${durText}${warmText}`;
     } else {
-      sceneStatusMeta.textContent = '一键匹配声景与柔音';
+      sceneStatusMeta.textContent = '一键切换声景与柔音';
     }
   }
 
@@ -1316,11 +1316,11 @@
     let colA;
     let colB;
     if (isDusk) {
-      colA = isWarm ? 'rgba(230, 186, 116, 0.13)' : 'rgba(196, 224, 214, 0.09)';
-      colB = isWarm ? 'rgba(230, 186, 116, 0.20)' : 'rgba(230, 186, 116, 0.14)';
+      colA = isWarm ? 'rgba(255, 196, 128, 0.15)' : 'rgba(190, 204, 255, 0.10)';
+      colB = isWarm ? 'rgba(255, 196, 128, 0.22)' : 'rgba(255, 205, 128, 0.16)';
     } else {
-      colA = isWarm ? 'rgba(238, 198, 132, 0.15)' : 'rgba(248, 245, 239, 0.10)';
-      colB = isWarm ? 'rgba(238, 198, 132, 0.22)' : 'rgba(230, 186, 116, 0.16)';
+      colA = isWarm ? 'rgba(255, 200, 134, 0.15)' : 'rgba(255, 240, 210, 0.11)';
+      colB = isWarm ? 'rgba(255, 200, 134, 0.23)' : 'rgba(255, 210, 136, 0.17)';
     }
 
     const calmLift = state.calmBoostActive ? state.calmBoostLevel * 4.5 : 0;
