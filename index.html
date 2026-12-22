@@ -3,13 +3,15 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="theme-color" content="#f2f4f0" id="metaThemeColor" />
+  <meta name="theme-color" content="#f1ecdf" id="metaThemeColor" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="小眠" />
+  <meta name="mobile-web-app-capable" content="yes" />
   <meta name="description" content="0-6 岁婴幼儿与儿童床头白噪音、摇篮曲与分龄安睡助手，内置实时双声道声景合成与暗房夜灯。" />
   <link rel="manifest" href="./manifest.webmanifest" />
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23215246'/%3E%3Cpath d='M36 16a16 16 0 1 0 12 26.5A14 14 0 0 1 36 16z' fill='%23f2f4f0'/%3E%3C/svg%3E" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23213a31'/%3E%3Cpath d='M36 16a16 16 0 1 0 12 26.5A14 14 0 0 1 36 16z' fill='%23f4ecdd'/%3E%3C/svg%3E" />
   <script>
     (function () {
       try {
@@ -23,7 +25,7 @@
         }
         document.documentElement.setAttribute('data-theme', theme);
         var meta = document.getElementById('metaThemeColor');
-        if (meta) meta.setAttribute('content', theme === 'dusk' ? '#111917' : '#f2f4f0');
+        if (meta) meta.setAttribute('content', theme === 'dusk' ? '#141a17' : '#f1ecdf');
       } catch (e) {}
     })();
   </script>
@@ -35,6 +37,7 @@
     <header class="topbar">
       <div class="brand">
         <h1 class="brand-wordmark">小眠</h1>
+        <span class="brand-seal" aria-hidden="true">眠</span>
         <span class="brand-tagline">婴幼儿与儿童助眠声景</span>
       </div>
       <div class="top-actions">
@@ -48,13 +51,6 @@
           </svg>
           <span>夜灯</span>
         </button>
-        <button type="button" class="header-action" id="resetDefaultBtn" aria-label="恢复当前月龄的默认声景配比">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M3 12a9 9 0 1 0 3-6.7L3 8"/>
-            <path d="M3 3v5h5"/>
-          </svg>
-          <span id="resetDefaultLabel">恢复默认</span>
-        </button>
       </div>
     </header>
 
@@ -63,6 +59,7 @@
       <div class="left-rail">
         <section class="stage stage-section" id="stageCard" aria-label="播放状态与倒计时">
           <canvas class="mist-canvas" id="waveCanvas" width="640" height="184" aria-hidden="true"></canvas>
+          <p class="stage-eyebrow" aria-hidden="true"><span>今夜声景</span><span>NO. 01</span></p>
           <div class="stage-main">
             <div class="timepiece">
               <div class="countdown" id="countdownDisplay" aria-live="off">45:00</div>
@@ -72,6 +69,7 @@
             </div>
             <button type="button" class="play-trigger" id="playToggleBtn" aria-label="开始播放">
               <span id="playIcon" aria-hidden="true"></span>
+              <span class="sr-only" id="playToggleLabel">开始播放</span>
             </button>
           </div>
           <div class="stage-progress" aria-hidden="true">
@@ -166,6 +164,15 @@
           </div>
           <div class="age-strip" id="ageGrid" role="tablist" aria-label="宝宝月龄段"></div>
           <p class="age-advice" id="ageTipBanner"></p>
+          <div class="age-tools">
+            <button type="button" class="inline-btn reset-mix-btn" id="resetDefaultBtn" aria-label="重置当前月龄的默认混音，保留收藏与睡眠记录">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M3 12a9 9 0 1 0 3-6.7L3 8"/>
+                <path d="M3 3v5h5"/>
+              </svg>
+              <span id="resetDefaultLabel">重置混音</span>
+            </button>
+          </div>
         </section>
 
         <section class="mixer-section" id="mixerSection" role="tabpanel" aria-label="八轨声景">
@@ -177,6 +184,7 @@
             </div>
           </div>
           <div class="pad-matrix" id="tracksGrid"></div>
+          <button type="button" class="tracks-more" id="toggleTracksBtn" aria-expanded="false" hidden>展开其余声景</button>
         </section>
 
         <section class="scene-section" aria-label="场景配方">
@@ -203,7 +211,16 @@
           </div>
 
           <div class="log-list" id="sleepLogList"></div>
+          <div class="sleep-feedback" id="sleepFeedback" role="status" aria-live="polite" hidden>
+            <span class="sleep-feedback-title">这次宝宝有没有睡着？</span>
+            <div class="sleep-feedback-actions">
+              <button type="button" class="sleep-feedback-btn" data-sleep-feedback="yes">睡着了</button>
+              <button type="button" class="sleep-feedback-btn" data-sleep-feedback="no">还没睡</button>
+              <button type="button" class="sleep-feedback-dismiss" data-sleep-feedback="dismiss" aria-label="关闭入睡反馈">×</button>
+            </div>
+          </div>
           <div class="log-actions">
+            <button type="button" class="inline-btn" id="toggleLogListBtn" aria-expanded="false" hidden>查看全部</button>
             <button type="button" class="inline-btn" id="clearLogBtn">清空记录</button>
           </div>
         </section>
@@ -226,6 +243,11 @@
         </section>
       </div>
     </main>
+
+    <footer class="colophon">
+      <p class="colophon-title">晚安，好梦。</p>
+      <p class="colophon-text">声音都在设备上实时合成，不上传声音，也不上传记录。</p>
+    </footer>
   </div>
 
   <!-- Mobile Sticky Mini Player -->
@@ -239,8 +261,13 @@
     </button>
   </div>
 
+  <div class="update-banner" id="updateBanner" role="status" hidden>
+    <span>新版本已就绪</span>
+    <button type="button" class="update-banner-btn" id="applyUpdateBtn">立即更新</button>
+  </div>
+
   <!-- Pediatric Sleep Guide Drawer (睡眠锦囊) -->
-  <div class="guide-overlay" id="sleepGuideOverlay" role="dialog" aria-modal="true" aria-labelledby="guideSheetTitle" aria-hidden="true">
+  <div class="guide-overlay" id="sleepGuideOverlay" role="dialog" aria-modal="true" aria-labelledby="guideSheetTitle" aria-hidden="true" tabindex="-1">
     <div class="guide-sheet" id="sleepGuideSheet">
       <div class="guide-head">
         <h2 id="guideSheetTitle">睡眠锦囊</h2>
@@ -257,7 +284,7 @@
   </div>
 
   <!-- Darkroom Night Light Overlay -->
-  <div class="nightlight" id="nightLightOverlay" role="dialog" aria-modal="true" aria-label="夜间小夜灯与防误触锁屏" aria-hidden="true">
+  <div class="nightlight" id="nightLightOverlay" role="dialog" aria-modal="true" aria-label="夜间小夜灯与防误触锁屏" aria-hidden="true" tabindex="-1">
     <div class="nl-glow" id="nightLightGlow"></div>
     <div class="nl-top">
       <p class="nl-wall-clock" id="nlWallClock">当前 00:00</p>
@@ -279,15 +306,15 @@
         <button type="button" class="nl-sub-btn" id="nlBreatheToggleBtn">呼吸微光：开</button>
         <button type="button" class="nl-sub-btn" id="nlExtendTimerBtn" aria-label="连点两次延长 10 分钟">+10 分钟</button>
       </div>
-      <button type="button" class="unlock-btn" id="unlockHoldBtn">
+      <button type="button" class="unlock-btn" id="unlockHoldBtn" aria-label="长按 1 秒返回界面；键盘可按住空格或回车 1 秒">
         <div class="unlock-fill" id="unlockFill"></div>
-        <span class="unlock-text">长按 1 秒返回界面</span>
+        <span class="unlock-text">长按 1 秒返回界面<span class="unlock-kb-hint">键盘：按住空格或回车 1 秒</span></span>
       </button>
     </div>
   </div>
 
   <!-- First-run Onboarding (首启引导) -->
-  <div class="onboard-overlay" id="onboardOverlay" role="dialog" aria-modal="true" aria-labelledby="onboardTitle" aria-hidden="true">
+  <div class="onboard-overlay" id="onboardOverlay" role="dialog" aria-modal="true" aria-labelledby="onboardTitle" aria-hidden="true" tabindex="-1">
     <div class="onboard-card">
       <span class="onboard-step" id="onboardStep">1 / 3</span>
       <h2 class="onboard-title" id="onboardTitle">宝宝多大了？</h2>

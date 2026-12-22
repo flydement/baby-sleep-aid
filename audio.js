@@ -73,6 +73,9 @@
       this._synthBuffers = {};
       this._sessionEndTime = null;
       this._sessionFadeSec = 60;
+      this._chimeNodes = [];
+      this._calmBoostEndTime = null;
+      this._previewEndTime = null;
 
       this._desiredMasterVolume = 0.55;
       this._desiredFadeMultiplier = 1.0;
@@ -209,6 +212,10 @@
         this.pauseGain = this.ctx.createGain();
         this.pauseGain.gain.value = 1.0;
 
+        // 8 秒试听窗：由音频时钟关闭，不依赖页面是否被挂起
+        this.previewGain = this.ctx.createGain();
+        this.previewGain.gain.value = 1.0;
+
         // Calm soothing boost stages: subtle warm low-end presence + gentle comfort swell
         this.comfortLowShelf = this.ctx.createBiquadFilter();
         this.comfortLowShelf.type = 'lowshelf';
@@ -280,7 +287,8 @@
         // Master bus chain
         this.sessionFadeGain.connect(this.fadeGain);
         this.fadeGain.connect(this.pauseGain);
-        this.pauseGain.connect(this.comfortLowShelf);
+        this.pauseGain.connect(this.previewGain);
+        this.previewGain.connect(this.comfortLowShelf);
         this.comfortLowShelf.connect(this.comfortGain);
         this.comfortGain.connect(this.warmthFilter);
         this.warmthFilter.connect(this.masterGain);
@@ -414,12 +422,48 @@
     setCalmBoost(boost0to1) {
       const clamped = Math.max(0, Math.min(1, Number(boost0to1) || 0));
       this._calmBoost = clamped;
+      this._calmBoostEndTime = null;
       if (!this.ctx || !this.comfortGain || !this.comfortLowShelf) return;
 
       const targetGain = 1.0 + clamped * 0.22;
       const targetShelfDb = clamped * 2.4;
       this._smoothParam(this.comfortGain.gain, targetGain, 0.14);
       this._smoothParam(this.comfortLowShelf.gain, targetShelfDb, 0.14);
+    }
+
+    /**
+     * 把整段 3 分钟安抚加强写进 AudioParam 自动化。
+     * JS 只负责显示剩余秒数；页面被挂起时，4 秒缓入 → 维持 → 最后 45 秒回落
+     * 仍然按音频时钟执行，不会停在「加强中」。
+     */
+    startCalmBoost(durationSec) {
+      if (!this.ctx || !this.comfortGain || !this.comfortLowShelf) return;
+      const dur = Math.max(1, Number(durationSec) || 180);
+      const now = this.ctx.currentTime;
+      const end = now + dur;
+      const fadeIn = Math.min(4, dur * 0.25);
+      const fadeOut = Math.min(45, dur * 0.4);
+      const holdEnd = Math.max(now + fadeIn, end - fadeOut);
+      const gain = this.comfortGain.gain;
+      const shelf = this.comfortLowShelf.gain;
+
+      this._calmBoostEndTime = end;
+      this._calmBoost = 1;
+      gain.cancelScheduledValues(now);
+      shelf.cancelScheduledValues(now);
+      gain.setValueAtTime(1, now);
+      shelf.setValueAtTime(0, now);
+      gain.linearRampToValueAtTime(1.22, now + fadeIn);
+      shelf.linearRampToValueAtTime(2.4, now + fadeIn);
+      gain.setValueAtTime(1.22, holdEnd);
+      shelf.setValueAtTime(2.4, holdEnd);
+      gain.linearRampToValueAtTime(1, end);
+      shelf.linearRampToValueAtTime(0, end);
+    }
+
+    getCalmBoostRemaining() {
+      if (!this.ctx || this._calmBoostEndTime === null || this._calmBoostEndTime === undefined) return null;
+      return Math.max(0, this._calmBoostEndTime - this.ctx.currentTime);
     }
 
     async startAllEnabled(tracksMap, masterVolume, playSessionCheck, initialFadeMultiplier = 1.0) {
@@ -529,10 +573,12 @@
       const now = this.ctx.currentTime;
       const g = this.sessionFadeGain.gain;
 
-      g.cancelScheduledValues(now);
+      // 从当前值平滑回到满音量，再排新的淡出曲线。
+      // 这样在已经进入淡出时延长定时，不会卡在低增益上。
+      this._smoothParam(g, 1, 0.12);
       if (dur <= 0) {
         this._sessionEndTime = null;
-        g.setValueAtTime(1, now);
+        this._cancelScheduledSessionStops();
         return;
       }
 
@@ -552,13 +598,9 @@
     /** 取消会话结束排程（例如手动暂停） */
     cancelSession() {
       this._sessionEndTime = null;
+      this._cancelScheduledSessionStops();
       if (!this.ctx || !this.sessionFadeGain) return;
-      const now = this.ctx.currentTime;
-      const g = this.sessionFadeGain.gain;
-      const current = g.value;
-      g.cancelScheduledValues(now);
-      g.setValueAtTime(current, now);
-      g.linearRampToValueAtTime(1, now + 0.15);
+      this._smoothParam(this.sessionFadeGain.gain, 1, 0.1);
     }
 
     /** 剩余秒数；持续播放返回 null */
@@ -572,19 +614,33 @@
       return remain !== null && remain <= 0;
     }
 
-    /** 到点时在音频时钟上硬停止所有循环音源，彻底释放解码与算力 */
+    /** 给单个音轨的所有循环音源写入（或覆盖）停止时间。 */
+    _scheduleEntryStops(entry, when) {
+      if (!this.ctx || !entry || !entry.loopSources) return;
+      const at = Math.max(Number(when) || 0, this.ctx.currentTime);
+      for (let j = 0; j < entry.loopSources.length; j++) {
+        try {
+          entry.loopSources[j].stop(at);
+        } catch (e) {}
+      }
+    }
+
+    /** 到点在音频时钟上硬停止所有循环音源，彻底释放解码与算力。 */
     _scheduleSessionStops(endTime) {
       if (!this.ctx) return;
       const ids = Object.keys(this.nodes);
-      const when = Math.max(endTime, this.ctx.currentTime);
       for (let i = 0; i < ids.length; i++) {
-        const entry = this.nodes[ids[i]];
-        if (!entry || !entry.loopSources) continue;
-        for (let j = 0; j < entry.loopSources.length; j++) {
-          try {
-            entry.loopSources[j].stop(when);
-          } catch (e) {}
-        }
+        this._scheduleEntryStops(this.nodes[ids[i]], endTime);
+      }
+    }
+
+    /** 把已经写入的会话结束 stop 时间推到很远的未来，相当于取消。 */
+    _cancelScheduledSessionStops() {
+      if (!this.ctx) return;
+      const far = this.ctx.currentTime + 315360000; // 10 年
+      const ids = Object.keys(this.nodes);
+      for (let i = 0; i < ids.length; i++) {
+        this._scheduleEntryStops(this.nodes[ids[i]], far);
       }
     }
 
@@ -594,6 +650,7 @@
      */
     scheduleEndChime(delaySec) {
       if (!this.ctx || !this.chimeBus) return;
+      this.cancelEndChime();
       const delay = Math.max(0, Number(delaySec) || 0);
       const base = this.ctx.currentTime + delay + 0.05;
       const notes = [523.25, 659.25, 783.99];
@@ -610,17 +667,82 @@
         g.connect(this.chimeBus);
         osc.start(t);
         osc.stop(t + 1.5);
+        const node = { osc, gain: g };
+        this._chimeNodes.push(node);
+        osc.onended = () => {
+          const idx = this._chimeNodes.indexOf(node);
+          if (idx >= 0) this._chimeNodes.splice(idx, 1);
+          try {
+            g.disconnect();
+          } catch (e) {}
+        };
       }
+    }
+
+    /** 取消之前排下的结束提示音（暂停、改时间或关掉开关时）。 */
+    cancelEndChime() {
+      const list = this._chimeNodes || [];
+      this._chimeNodes = [];
+      for (let i = 0; i < list.length; i++) {
+        const node = list[i];
+        try {
+          node.osc.onended = null;
+        } catch (e) {}
+        try {
+          node.osc.stop(0);
+        } catch (e) {}
+        try {
+          node.osc.disconnect();
+        } catch (e) {}
+        try {
+          node.gain.disconnect();
+        } catch (e) {}
+      }
+    }
+
+    /** 8 秒试听的上限由音频时钟关闭，页面挂起也不会继续试听。 */
+    startPreviewWindow(seconds) {
+      if (!this.ctx || !this.previewGain) return;
+      const dur = Math.max(0.5, Number(seconds) || 8);
+      const now = this.ctx.currentTime;
+      const g = this.previewGain.gain;
+      g.cancelScheduledValues(now);
+      g.setValueAtTime(1, now);
+      g.setValueAtTime(1, now + dur);
+      g.linearRampToValueAtTime(0.0001, now + dur + 0.25);
+      this._previewEndTime = now + dur + 0.25;
+    }
+
+    endPreviewWindow() {
+      this._previewEndTime = null;
+      if (!this.ctx || !this.previewGain) return;
+      this._smoothParam(this.previewGain.gain, 1, 0.1);
+    }
+
+    getPreviewRemaining() {
+      if (!this.ctx || this._previewEndTime === null || this._previewEndTime === undefined) return null;
+      return Math.max(0, this._previewEndTime - this.ctx.currentTime);
     }
 
     stopAllGentle() {
       this._isActive = false;
+      this.cancelEndChime();
+      this._calmBoostEndTime = null;
+      this._calmBoost = 0;
+      this._previewEndTime = null;
       this.cancelSession();
       this._stopSilentKeepAlive();
       if (!this.ctx) return;
 
       if (this.pauseGain) {
         this._smoothParam(this.pauseGain.gain, 0.0001, 0.09);
+      }
+      if (this.comfortGain && this.comfortLowShelf) {
+        this._smoothParam(this.comfortGain.gain, 1, 0.1);
+        this._smoothParam(this.comfortLowShelf.gain, 0, 0.1);
+      }
+      if (this.previewGain) {
+        this._smoothParam(this.previewGain.gain, 1, 0.08);
       }
 
       for (let i = 0; i < ALL_TRACK_IDS.length; i++) {
@@ -706,6 +828,7 @@
         src.connect(lp);
         lp.connect(trackGain);
         src.start();
+        loopSources.push(src);
         cleanup.push(() => {
           try {
             src.stop();
@@ -724,6 +847,7 @@
         src.connect(lp);
         lp.connect(trackGain);
         src.start();
+        loopSources.push(src);
         cleanup.push(() => {
           try {
             src.stop();
@@ -748,6 +872,7 @@
         bp.connect(lp);
         lp.connect(trackGain);
         src.start();
+        loopSources.push(src);
         cleanup.push(() => {
           try {
             src.stop();
@@ -857,6 +982,7 @@
         src.start();
         lfoPrimary.start();
         lfoSecondary.start();
+        loopSources.push(src, lfoPrimary, lfoSecondary);
         cleanup.push(() => {
           try {
             src.stop();
@@ -881,6 +1007,7 @@
         bgLp.connect(bgG);
         bgG.connect(trackGain);
         bg.start();
+        loopSources.push(bg);
         cleanup.push(() => {
           try {
             bg.stop();
@@ -920,6 +1047,7 @@
         bp.connect(envGain);
         envGain.connect(trackGain);
         src.start();
+        loopSources.push(src);
         cleanup.push(() => {
           try {
             src.stop();
@@ -984,6 +1112,9 @@
 
       this._smoothParam(trackGain.gain, clampedVol * scale, 0.22);
       this.nodes[id] = { gain: trackGain, scale, cleanup, loopSources };
+      if (this._sessionEndTime !== null && this._sessionEndTime !== undefined) {
+        this._scheduleEntryStops(this.nodes[id], this._sessionEndTime);
+      }
     }
 
     stopTrack(id) {

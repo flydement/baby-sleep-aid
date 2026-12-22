@@ -37,7 +37,14 @@
     setFadeMultiplier: () => {},
     setToneWarmth: () => {},
     setCalmBoost: () => {},
+    startCalmBoost: () => {},
+    getCalmBoostRemaining: () => null,
     startAllEnabled: () => Promise.resolve(),
+    updateSession: () => {},
+    scheduleEndChime: () => {},
+    cancelEndChime: () => {},
+    startPreviewWindow: () => {},
+    endPreviewWindow: () => {},
     stopAllGentle: () => {},
     startTrack: () => {},
     stopTrack: () => {},
@@ -81,9 +88,10 @@
     keepAwake: false,
     endChime: false,
     previewMode: false,
+    tracksShowAll: false,
     sleepLog: [],
     sessionStartedAt: 0,
-    taper: { active: false, startedAt: 0, baseVolume: 0.55, appliedStep: -1 }
+    taper: { active: false, startedAt: 0, baseVolume: 0.55, appliedStep: -1, snapshot: null }
   };
 
   TRACKS.forEach(t => {
@@ -99,6 +107,7 @@
   const themeLabel = document.getElementById('themeLabel');
   const playToggleBtn = document.getElementById('playToggleBtn');
   const playIcon = document.getElementById('playIcon');
+  const playToggleLabel = document.getElementById('playToggleLabel');
   const countdownDisplay = document.getElementById('countdownDisplay');
   const nowPlayingMix = document.getElementById('nowPlayingMix');
   const countdownSub = document.getElementById('countdownSub');
@@ -118,6 +127,7 @@
   const ageGrid = document.getElementById('ageGrid');
   const ageTipBanner = document.getElementById('ageTipBanner');
   const tracksGrid = document.getElementById('tracksGrid');
+  const toggleTracksBtn = document.getElementById('toggleTracksBtn');
   const activeTrackCount = document.getElementById('activeTrackCount');
   const sceneStrip = document.getElementById('sceneStrip');
   const sceneStatusMeta = document.getElementById('sceneStatusMeta');
@@ -157,6 +167,8 @@
   const taperStatus = document.getElementById('taperStatus');
   const taperCard = document.getElementById('taperCard');
   const clearLogBtn = document.getElementById('clearLogBtn');
+  const toggleLogListBtn = document.getElementById('toggleLogListBtn');
+  const sleepFeedback = document.getElementById('sleepFeedback');
   const exportPresetsBtn = document.getElementById('exportPresetsBtn');
   const importPresetsBtn = document.getElementById('importPresetsBtn');
   const importPresetsInput = document.getElementById('importPresetsInput');
@@ -174,6 +186,8 @@
   const onboardChoices = document.getElementById('onboardChoices');
   const onboardNextBtn = document.getElementById('onboardNextBtn');
   const onboardSkipBtn = document.getElementById('onboardSkipBtn');
+  const updateBanner = document.getElementById('updateBanner');
+  const applyUpdateBtn = document.getElementById('applyUpdateBtn');
 
   /* ======================== Helpers & Storage ======================== */
   let toastTimer = null;
@@ -243,12 +257,53 @@
       .replace(/"/g, '&quot;');
   }
 
+  /** 把本地存储 / 导入文件里的收藏收拾成可安全使用的结构 */
+  function normalizePreset(raw, fallbackId) {
+    if (!raw || typeof raw !== 'object' || !raw.mix || typeof raw.mix !== 'object' || Array.isArray(raw.mix)) {
+      return null;
+    }
+    const name = String(raw.name == null ? '' : raw.name).replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, 24);
+    if (!name) return null;
+
+    const mix = {};
+    TRACKS.forEach(t => {
+      if (raw.mix[t.id] === undefined) return;
+      const value = Number(raw.mix[t.id]);
+      if (Number.isFinite(value)) mix[t.id] = Math.max(0.05, Math.min(1, value));
+    });
+    if (!Object.keys(mix).length) return null;
+
+    const minutesValue = Number(raw.minutes);
+    return {
+      id: typeof raw.id === 'string' && raw.id ? raw.id.slice(0, 64) : (fallbackId || 'p_' + Date.now()),
+      name,
+      minutes: Number.isFinite(minutesValue) ? Math.max(0, Math.min(240, Math.round(minutesValue))) : 0,
+      toneWarmth: raw.toneWarmth === 'deep' ? 'deep' : 'standard',
+      mix
+    };
+  }
+
   function loadSavedPresets() {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (raw) {
         const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed)) state.savedPresets = parsed;
+        if (Array.isArray(parsed)) {
+          const names = new Set();
+          const ids = new Set();
+          const clean = [];
+          parsed.slice(0, MAX_PRESETS * 2).forEach((item, i) => {
+            const p = normalizePreset(item, 'p_loaded_' + i);
+            if (!p) return;
+            const key = p.name.toLowerCase();
+            if (names.has(key)) return;
+            if (ids.has(p.id)) p.id = 'p_loaded_' + i + '_' + clean.length;
+            names.add(key);
+            ids.add(p.id);
+            clean.push(p);
+          });
+          state.savedPresets = clean.slice(0, MAX_PRESETS);
+        }
       }
     } catch (e) {}
   }
@@ -372,6 +427,9 @@
       }
     }
     syncMistHorizonLoop();
+    if (previewBackup && Date.now() >= previewEndsAt) {
+      endPreview(false);
+    }
   });
 
   // Handle iOS Safari bfcache restoration (back/forward navigation)
@@ -424,7 +482,7 @@
     themeIconWrap.innerHTML = isDusk ? SUN_SVG : DUSK_SVG;
     themeLabel.textContent = isDusk ? '晨雾' : '暮色';
     if (metaThemeColor) {
-      metaThemeColor.setAttribute('content', state.nightLightOpen ? '#070504' : (isDusk ? '#111917' : '#f2f4f0'));
+      metaThemeColor.setAttribute('content', state.nightLightOpen ? '#070504' : (isDusk ? '#141a17' : '#f1ecdf'));
     }
     if (prefersReduced) drawMistHorizonFrame();
   }
@@ -531,12 +589,24 @@
     if (!state.isPlaying) {
       await startPlayback();
     }
+    if (!state.isPlaying) {
+      stopCalmBoost(true);
+      return;
+    }
+
+    // 强度曲线写在音频时钟上；JS 定时器只负责显示和画波形。
+    if (typeof audio.startCalmBoost === 'function') {
+      audio.startCalmBoost(Math.max(1, state.calmBoostRemainSec));
+    }
 
     if (calmBoostTimer) clearInterval(calmBoostTimer);
     const tickBoost = () => {
       if (!state.calmBoostActive) return;
-      const elapsed = (performance.now() - calmBoostStartMs) / 1000;
-      const remain = Math.max(0, CALM_BOOST_TOTAL_SEC - elapsed);
+      const audioRemain = typeof audio.getCalmBoostRemaining === 'function' ? audio.getCalmBoostRemaining() : null;
+      const elapsedFallback = (performance.now() - calmBoostStartMs) / 1000;
+      const remain = audioRemain !== null && audioRemain !== undefined
+        ? audioRemain
+        : Math.max(0, CALM_BOOST_TOTAL_SEC - elapsedFallback);
       state.calmBoostRemainSec = remain;
 
       if (remain <= 0) {
@@ -545,11 +615,9 @@
         return;
       }
 
+      const elapsed = CALM_BOOST_TOTAL_SEC - Math.max(0, Math.min(CALM_BOOST_TOTAL_SEC, remain));
       const curve = computeCalmBoostCurve(elapsed, remain);
       state.calmBoostLevel = curve;
-      if (typeof audio.setCalmBoost === 'function') {
-        audio.setCalmBoost(curve);
-      }
       renderCalmBoostUI();
     };
 
@@ -571,7 +639,7 @@
       nowPlayingMix.textContent = summary;
       nlMixLabel.textContent = summary;
     }
-    activeTrackCount.textContent = `点按开关 · 滑动调音（${list.length} / ${TRACKS.length}）`;
+    activeTrackCount.textContent = list.length ? `已开 ${list.length} / ${TRACKS.length}` : '尚未开启';
     if (miniMix) {
       miniMix.textContent = list.length ? summary : '尚未开启声景';
     }
@@ -682,48 +750,72 @@
       `;
     }).join('');
 
+    const enabledCount = getEnabledCount();
+    const hasHidden = enabledCount > 0 && enabledCount < TRACKS.length;
+    const collapsed = !state.tracksShowAll && hasHidden;
+    tracksGrid.classList.toggle('is-collapsed', collapsed);
+    if (toggleTracksBtn) {
+      toggleTracksBtn.hidden = !hasHidden;
+      toggleTracksBtn.textContent = state.tracksShowAll ? '收起未启用的声音' : `展开其余 ${TRACKS.length - enabledCount} 种声音`;
+      toggleTracksBtn.setAttribute('aria-expanded', String(state.tracksShowAll));
+    }
+
     renderNowPlayingSummary();
   }
 
   function renderTimerUI() {
     const isContinuous = state.timerTotalSec === 0;
-    countdownDisplay.classList.toggle('is-text-mode', isContinuous);
-    countdownDisplay.innerHTML = formatTimeHtml(state.timerRemainSec);
+    const idle = !state.isPlaying;
+    countdownDisplay.classList.toggle('is-text-mode', isContinuous || idle);
 
-    // 夜里不用读秒表：一行粗颗粒的「剩余约 X 分钟」更好认
-    if (countdownHint) {
+    if (idle) {
+      // 还没开始时不显示一个看似正在倒计时的「45:00」。
+      const presetMins = Math.max(1, Math.round(state.timerTotalSec / 60));
+      countdownDisplay.textContent = isContinuous ? '持续播放' : '准备就绪';
+      if (countdownHint) {
+        countdownHint.textContent = isContinuous ? '尚未开始 · 点按播放' : `已预设 ${presetMins} 分钟 · 点按播放`;
+      }
+      if (miniTime) miniTime.textContent = isContinuous ? '持续播放' : '准备就绪';
+      nlTimeDisplay.classList.add('is-text-mode');
+      nlTimeDisplay.textContent = isContinuous ? '持续播放' : '准备就绪';
+      timerProgressBar.style.transform = isContinuous ? 'scaleX(1)' : 'scaleX(0)';
+      countdownSub.textContent = isContinuous ? '持续播放 · 手动停止' : `停止前 ${state.fadeDurationSec} 秒柔和渐弱`;
+    } else {
+      countdownDisplay.innerHTML = formatTimeHtml(state.timerRemainSec);
+
+      // 夜里不用读秒表：一行粗颗粒的「剩余约 X 分钟」更好认
+      if (countdownHint) {
+        if (isContinuous) {
+          countdownHint.textContent = '持续播放 · 手动停止';
+        } else {
+          const mins = Math.max(1, Math.ceil(state.timerRemainSec / 60));
+          countdownHint.textContent = '剩余约 ' + mins + ' 分钟';
+        }
+      }
+      if (miniTime) {
+        miniTime.textContent = isContinuous ? '持续播放' : formatTime(state.timerRemainSec);
+      }
+
+      nlTimeDisplay.classList.toggle('is-text-mode', isContinuous);
+      nlTimeDisplay.innerHTML = isContinuous ? '持续播放' : formatTimeHtml(state.timerRemainSec);
+
       if (isContinuous) {
-        countdownHint.textContent = '持续播放 · 手动停止';
+        timerProgressBar.style.transform = 'scaleX(1)';
+        countdownSub.textContent = '正在持续安抚，需手动暂停';
       } else {
-        const mins = Math.max(1, Math.ceil(state.timerRemainSec / 60));
-        countdownHint.textContent = '剩余约 ' + mins + ' 分钟';
+        const ratio = Math.max(0, Math.min(1, state.timerRemainSec / state.timerTotalSec));
+        timerProgressBar.style.transform = `scaleX(${ratio})`;
+        if (state.timerRemainSec <= state.fadeDurationSec) {
+          countdownSub.textContent = `正在柔和渐弱静音（剩 ${Math.max(1, Math.ceil(state.timerRemainSec))} 秒）`;
+        } else {
+          countdownSub.textContent = `停止前 ${state.fadeDurationSec} 秒柔和渐弱`;
+        }
       }
     }
-    if (miniTime) {
-      miniTime.textContent = isContinuous ? '持续播放' : formatTime(state.timerRemainSec);
-    }
 
-    nlTimeDisplay.classList.toggle('is-text-mode', isContinuous);
-    nlTimeDisplay.innerHTML = isContinuous ? '持续播放' : formatTimeHtml(state.timerRemainSec);
-
-    if (state.isPlaying) {
-      document.title = isContinuous ? '播放中 · 小眠' : `${formatTime(state.timerRemainSec)} · 小眠`;
-    } else {
-      document.title = '小眠';
-    }
-
-    if (isContinuous) {
-      timerProgressBar.style.transform = 'scaleX(1)';
-      countdownSub.textContent = state.isPlaying ? '正在持续安抚，需手动暂停' : '已设为持续播放';
-    } else {
-      const ratio = Math.max(0, Math.min(1, state.timerRemainSec / state.timerTotalSec));
-      timerProgressBar.style.transform = `scaleX(${ratio})`;
-      if (state.isPlaying && state.timerRemainSec <= state.fadeDurationSec) {
-        countdownSub.textContent = `正在柔和渐弱静音（剩 ${Math.max(1, Math.ceil(state.timerRemainSec))} 秒）`;
-      } else {
-        countdownSub.textContent = `停止前 ${state.fadeDurationSec} 秒柔和渐弱`;
-      }
-    }
+    document.title = state.isPlaying
+      ? (isContinuous ? '播放中 · 小眠' : `${formatTime(state.timerRemainSec)} · 小眠`)
+      : '小眠';
 
     const chips = timerChipGrid.querySelectorAll('.t-seg');
     const totalMin = isContinuous ? 0 : Math.round(state.timerTotalSec / 60);
@@ -737,6 +829,7 @@
   function renderPlayState() {
     appRoot.classList.toggle('is-playing', state.isPlaying);
     playIcon.innerHTML = state.isPlaying ? PAUSE_SVG : PLAY_SVG;
+    if (playToggleLabel) playToggleLabel.textContent = state.isPlaying ? '暂停' : '开始播放';
     playToggleBtn.setAttribute('aria-label', state.isPlaying ? '暂停播放' : '开始播放');
     if (miniPlayIcon) miniPlayIcon.innerHTML = state.isPlaying ? PAUSE_SVG : PLAY_SVG;
     if (miniPlayBtn) miniPlayBtn.setAttribute('aria-label', state.isPlaying ? '暂停播放' : '开始播放');
@@ -752,14 +845,14 @@
     syncSliderFill(masterVolSlider);
     if (pct > 65) {
       masterVolText.classList.add('warn');
-      masterVolText.innerHTML = `${formatPctHtml(pct)} · 音量偏高`;
+      masterVolText.innerHTML = `${formatPctHtml(pct)} · 音量偏大`;
       volumeSafetyNote.classList.add('warn');
-      volumeSafetyNote.textContent = '当前音量偏高，为保护婴幼儿听力建议调至 60% 以下，并距小床 1-2 米。';
+      volumeSafetyNote.textContent = '现在的主音量偏大。手机音量不等于环境分贝，建议调低一些，让宝宝身旁的声音像轻声说话。';
     } else {
       masterVolText.classList.remove('warn');
-      masterVolText.innerHTML = `${formatPctHtml(pct)} · 护耳安全区`;
+      masterVolText.innerHTML = `${formatPctHtml(pct)} · 轻声档`;
       volumeSafetyNote.classList.remove('warn');
-      volumeSafetyNote.textContent = '建议将手机或音箱放在距婴儿床 1 到 2 米处，音量如轻声细语（<50 分贝）。';
+      volumeSafetyNote.textContent = '手机音量不等于环境分贝。请把手机放在距小床 1–2 米处，调到宝宝身旁听来像轻声说话。';
     }
   }
 
@@ -876,7 +969,10 @@
     sleepGuideOverlay.setAttribute('aria-hidden', 'false');
     document.documentElement.style.overflow = 'hidden';
     document.body.style.overflow = 'hidden';
-    closeGuideBtn.focus();
+    // 抽屉有 visibility 过渡；等首帧可见后再移焦点，否则 focus() 会被浏览器忽略。
+    window.setTimeout(() => {
+      if (state.guideOpen) closeGuideBtn.focus();
+    }, 40);
   }
 
   function closeSleepGuide() {
@@ -944,6 +1040,7 @@
     if (!preset) return;
     state.currentAgeId = preset.id;
     state.activeSceneId = null;
+    state.tracksShowAll = false;
 
     TRACKS.forEach(t => {
       if (preset.mix && preset.mix[t.id] !== undefined) {
@@ -968,6 +1065,7 @@
     const recipe = SCENE_RECIPES.find(r => r.id === sceneId);
     if (!recipe) return;
     state.activeSceneId = recipe.id;
+    state.tracksShowAll = false;
 
     TRACKS.forEach(t => {
       if (recipe.mix && recipe.mix[t.id] !== undefined) {
@@ -995,10 +1093,19 @@
    */
   function syncAudioSession() {
     if (!state.isPlaying) return;
-    if (typeof audio.updateSession !== 'function') return;
-    // 以状态里的剩余时间为准（用户刚改过时它才是新的），再写回音频时钟
+    // 以状态里的剩余时间为准（用户刚改过时它才是新的），再写回音频时钟。
+    // 结束提示音和定时结束必须始终用同一个结束点，改时长 / 改淡出 / 收回时一起重排。
+    const timed = state.timerTotalSec > 0 && state.timerRemainSec > 0;
     const remain = Math.max(0, state.timerRemainSec);
-    audio.updateSession(state.timerTotalSec > 0 ? remain : 0, state.fadeDurationSec);
+    if (typeof audio.updateSession === 'function') {
+      audio.updateSession(timed ? remain : 0, state.fadeDurationSec);
+    }
+    if (typeof audio.cancelEndChime === 'function') {
+      audio.cancelEndChime();
+    }
+    if (timed && state.endChime && typeof audio.scheduleEndChime === 'function') {
+      audio.scheduleEndChime(remain);
+    }
   }
 
   function setTimerMinutes(minutes, silent) {
@@ -1056,6 +1163,7 @@
     state.isPlaying = true;
     state.sessionStartedAt = Date.now();
     const myToken = ++playSessionToken;
+    hideSleepFeedback();
     renderPlayState();
     renderTimerUI();
 
@@ -1076,17 +1184,9 @@
       return;
     }
     if (state.isPlaying && playSessionToken === myToken) {
-      if (state.calmBoostActive && typeof audio.setCalmBoost === 'function') {
-        audio.setCalmBoost(state.calmBoostLevel);
-      }
-      // 把结束时间交给音频时钟：页面被系统挂起时，到点依旧准时柔和静音
-      if (state.timerTotalSec > 0 && typeof audio.startSession === 'function') {
-        audio.startSession(state.timerRemainSec, state.fadeDurationSec);
-        // 结束提示音同样写在音频时钟上，页面挂起也准时响起
-        if (state.endChime && typeof audio.scheduleEndChime === 'function') {
-          audio.scheduleEndChime(state.timerRemainSec);
-        }
-      }
+      // 把结束时间、淡出曲线和结束提示音一起交给音频时钟。
+      // 即使页面被系统挂起，到点也会柔和静音并准时提示。
+      syncAudioSession();
       startCountdownLoop();
     }
   }
@@ -1107,13 +1207,14 @@
       stopCalmBoost(true);
     }
     audio.stopAllGentle();
-    recordSleepSession(completed);
+    const entry = recordSleepSession(completed);
     renderPlayState();
     renderTimerUI();
     if (completed) {
       nlStatusLabel.textContent = '定时结束 · 已柔和静音';
       showToast('定时结束，已柔和静音');
     }
+    if (entry) showSleepFeedback(entry);
   }
 
   let countdownInterval = null;
@@ -1287,12 +1388,21 @@
 
   /* ======================== 睡眠记录 · 阶梯减量 · 试听 · 收藏备份 ======================== */
 
+  let logShowAll = false;
+  let feedbackEntryId = null;
+  let clearLogArmed = false;
+  let clearLogArmTimer = null;
+
   function loadSleepLog() {
     try {
       const raw = localStorage.getItem(LOG_KEY);
       if (raw) {
         const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed)) state.sleepLog = parsed.slice(0, MAX_LOG_ENTRIES);
+        if (Array.isArray(parsed)) {
+          state.sleepLog = parsed
+            .filter(e => e && typeof e === 'object' && Number.isFinite(Number(e.ts)))
+            .slice(0, MAX_LOG_ENTRIES);
+        }
       }
     } catch (e) {}
   }
@@ -1303,11 +1413,14 @@
     } catch (e) {}
   }
 
-  /** 记下这一晚用了哪种声景、播了多久、是否自然入睡 */
+  /** 记下这次用了哪种声景、播了多久；是否入睡由用户稍后反馈。 */
   function recordSleepSession(completed) {
     const elapsedSec = state.sessionStartedAt ? (Date.now() - state.sessionStartedAt) / 1000 : 0;
     // 不足 10 秒的误触不记录
-    if (elapsedSec < 10) return;
+    if (elapsedSec < 10) {
+      state.sessionStartedAt = 0;
+      return null;
+    }
     const elapsedMin = Math.max(1, Math.round(elapsedSec / 60));
     const continuous = state.timerTotalSec <= 0;
     const usedMin = elapsedMin;
@@ -1317,7 +1430,8 @@
     const age = AGE_PRESETS.find(p => p.id === state.currentAgeId);
     const sceneName = scene ? scene.name : (age ? age.range + ' ' + age.tag : '自定义混音');
 
-    state.sleepLog.unshift({
+    const entry = {
+      id: 's_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
       ts: Date.now(),
       ageId: state.currentAgeId,
       sceneId: state.activeSceneId || null,
@@ -1325,18 +1439,23 @@
       minutes: totalMin,
       usedMinutes: usedMin,
       continuous: continuous,
-      completed: Boolean(completed)
-    });
+      completed: Boolean(completed),
+      sleepSuccess: null
+    };
+    state.sleepLog.unshift(entry);
     state.sleepLog = state.sleepLog.slice(0, MAX_LOG_ENTRIES);
+    state.sessionStartedAt = 0;
     persistSleepLog();
     renderSleepLog();
+    return entry;
   }
 
   function renderSleepLog() {
     if (!sleepLogList) return;
     if (!state.sleepLog.length) {
-      sleepLogList.innerHTML = '<p class="log-empty">还没有记录。完成一次定时播放后，这里会记下用了哪种声景。</p>';
+      sleepLogList.innerHTML = '<p class="log-empty">还没有记录。开始一次播放后，这里会记下用了哪种声景、播了多久。</p>';
       logSummaryMeta.textContent = '还没有记录';
+      if (toggleLogListBtn) toggleLogListBtn.hidden = true;
       return;
     }
 
@@ -1344,13 +1463,14 @@
     const week = 7 * 24 * 3600 * 1000;
     const recent = state.sleepLog.filter(e => now - e.ts < week);
     const avg = recent.length
-      ? Math.round(recent.reduce((sum, e) => sum + (e.completed ? e.minutes : e.usedMinutes), 0) / recent.length)
+      ? Math.round(recent.reduce((sum, e) => sum + (Number(e.usedMinutes) || 0), 0) / recent.length)
       : 0;
     logSummaryMeta.textContent = recent.length
       ? '近 7 天 ' + recent.length + ' 次 · 平均 ' + avg + ' 分钟'
       : '共 ' + state.sleepLog.length + ' 次记录';
 
-    sleepLogList.innerHTML = state.sleepLog.slice(0, 8).map(e => {
+    const visible = logShowAll ? state.sleepLog : state.sleepLog.slice(0, 8);
+    sleepLogList.innerHTML = visible.map(e => {
       const d = new Date(e.ts);
       const time = (d.getMonth() + 1) + '-' + d.getDate() + ' ' +
         String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
@@ -1358,16 +1478,39 @@
         ? '持续 ' + e.usedMinutes + ' 分钟'
         : (e.completed ? e.minutes + ' 分钟' : '用时 ' + e.usedMinutes + ' 分钟');
       const tag = (e.completed || e.continuous) ? '' : ' · 提前停';
+      const resultTag = e.sleepSuccess === true
+        ? ' <span class="log-result is-slept">已入睡</span>'
+        : (e.sleepSuccess === false ? ' <span class="log-result is-awake">未入睡</span>' : '');
       return (
         '<div class="log-item' + (e.completed || e.continuous ? '' : ' is-short') + '">' +
           '<span class="log-item-main">' + escapeHtml(time) + ' · ' + escapeHtml(e.sceneName) + '</span>' +
-          '<span class="log-item-meta">' + escapeHtml(dur) + tag + '</span>' +
+          '<span class="log-item-meta">' + escapeHtml(dur) + escapeHtml(tag) + resultTag + '</span>' +
         '</div>'
       );
     }).join('');
+    if (toggleLogListBtn) {
+      toggleLogListBtn.hidden = state.sleepLog.length <= 8;
+      toggleLogListBtn.textContent = logShowAll ? '收起记录' : `查看全部 ${state.sleepLog.length} 条`;
+      toggleLogListBtn.setAttribute('aria-expanded', String(logShowAll));
+    }
+  }
+
+  function hideSleepFeedback() {
+    if (!sleepFeedback) return;
+    sleepFeedback.hidden = true;
+    feedbackEntryId = null;
+  }
+
+  function showSleepFeedback(entry) {
+    if (!sleepFeedback || !entry) return;
+    feedbackEntryId = entry.id || null;
+    sleepFeedback.hidden = false;
   }
 
   /* ---------- 阶梯减量助手 ---------- */
+
+  let taperStartArmed = false;
+  let taperArmTimer = null;
 
   function loadTaper() {
     try {
@@ -1375,11 +1518,29 @@
       if (!raw) return;
       const parsed = JSON.parse(raw);
       if (!parsed || typeof parsed !== 'object') return;
+      let snapshot = null;
+      if (parsed.snapshot && typeof parsed.snapshot === 'object') {
+        const s = parsed.snapshot;
+        const mv = Number(s.masterVolume);
+        const tt = Number(s.timerTotalSec);
+        const tr = Number(s.timerRemainSec);
+        if (Number.isFinite(mv) && Number.isFinite(tt) && Number.isFinite(tr)) {
+          const total = Math.max(0, Math.min(240 * 60, tt));
+          snapshot = {
+            masterVolume: Math.max(0.05, Math.min(1, mv)),
+            timerTotalSec: total,
+            timerRemainSec: total === 0 ? 0 : Math.max(0, Math.min(total, tr))
+          };
+        }
+      }
       state.taper = {
         active: Boolean(parsed.active),
         startedAt: Number(parsed.startedAt) || 0,
-        baseVolume: typeof parsed.baseVolume === 'number' ? parsed.baseVolume : state.masterVolume,
-        appliedStep: typeof parsed.appliedStep === 'number' ? parsed.appliedStep : -1
+        baseVolume: Number.isFinite(Number(parsed.baseVolume))
+          ? Math.max(0.05, Math.min(1, Number(parsed.baseVolume)))
+          : state.masterVolume,
+        appliedStep: typeof parsed.appliedStep === 'number' ? parsed.appliedStep : -1,
+        snapshot
       };
     } catch (e) {}
   }
@@ -1405,15 +1566,23 @@
     if (!step) return;
     state.taper.appliedStep = index;
 
-    const vol = Math.max(0.2, Math.min(1, state.taper.baseVolume * step.volumeFactor));
+    const vol = Math.max(0.05, Math.min(1, state.taper.baseVolume * step.volumeFactor));
     state.masterVolume = vol;
     masterVolSlider.value = String(Math.round(vol * 100));
     audio.setMasterVolume(vol);
     renderVolumeSafety();
 
     if (step.minutes > 0) {
-      state.timerTotalSec = step.minutes * 60;
-      state.timerRemainSec = step.minutes * 60;
+      const target = step.minutes * 60;
+      const wasTimed = state.timerTotalSec > 0;
+      const previousRemain = state.timerRemainSec;
+      state.timerTotalSec = target;
+      // 正在计时且此前有剩余时间时沿用剩余时间：到该降档时只把总时长
+      // 收紧到计划值（不能把今晚已经走过的计时悄悄归零）；
+      // 只有从「持续播放」切到定时，或尚未开始播放时，才按整段计时。
+      state.timerRemainSec = state.isPlaying && wasTimed
+        ? Math.min(Math.max(1, previousRemain), target)
+        : target;
       if (state.isPlaying) syncAudioSession();
       renderTimerUI();
     }
@@ -1438,22 +1607,86 @@
     const t = state.taper;
     if (taperCard) taperCard.classList.toggle('is-active', t.active);
     if (!t.active) {
-      taperToggleBtn.textContent = '开始减量';
-      taperStatus.textContent = '未开启';
+      if (taperCard) taperCard.classList.toggle('is-armed', taperStartArmed);
+      taperToggleBtn.textContent = taperStartArmed ? '确认开始？' : '开始减量';
+      taperStatus.textContent = taperStartArmed ? '再点一次确认 · 之后每 3 天自动降一档' : '未开启';
       return;
     }
+    if (taperCard) taperCard.classList.remove('is-armed');
     const idx = currentTaperStepIndex();
     const step = TAPER_STEPS[idx] || TAPER_STEPS[0];
     const next = TAPER_STEPS[idx + 1];
-    const nextText = next ? '下次调整 ' + (next.days - step.days) + ' 天后' : '全部步骤已完成';
-    taperToggleBtn.textContent = '结束计划';
+    let nextText = '全部步骤已完成';
+    if (next) {
+      const nextAt = new Date(t.startedAt + next.days * 86400000);
+      const daysLeft = Math.max(1, Math.ceil((nextAt.getTime() - Date.now()) / 86400000));
+      nextText = `下次 ${nextAt.getMonth() + 1}/${nextAt.getDate()}（${daysLeft} 天后）→ 音量 -${Math.round((1 - next.volumeFactor) * 100)}% · ${next.minutes} 分钟`;
+    }
+    taperToggleBtn.textContent = '结束并恢复';
     taperStatus.textContent = step.label + ' · ' + nextText;
+  }
+
+  function clearTaperStartArm() {
+    taperStartArmed = false;
+    if (taperArmTimer) {
+      clearTimeout(taperArmTimer);
+      taperArmTimer = null;
+    }
+    renderTaper();
+  }
+
+  function startTaperPlan() {
+    state.taper = {
+      active: true,
+      startedAt: Date.now(),
+      baseVolume: state.masterVolume,
+      appliedStep: -1,
+      snapshot: {
+        masterVolume: state.masterVolume,
+        timerTotalSec: state.timerTotalSec,
+        timerRemainSec: state.timerRemainSec
+      }
+    };
+    applyTaperStep(0, true);
+    showToast('已开启阶梯减量计划，每 3 天自动降一档 · 可随时结束并恢复');
+  }
+
+  function stopTaperPlan() {
+    const snapshot = state.taper.snapshot;
+    state.taper.active = false;
+    state.taper.appliedStep = -1;
+    state.taper.snapshot = null;
+
+    if (snapshot) {
+      state.masterVolume = Math.max(0.05, Math.min(1, snapshot.masterVolume));
+      if (masterVolSlider) masterVolSlider.value = String(Math.round(state.masterVolume * 100));
+      audio.setMasterVolume(state.masterVolume);
+      renderVolumeSafety();
+
+      if (snapshot.timerTotalSec === 0) {
+        state.timerTotalSec = 0;
+        state.timerRemainSec = 0;
+      } else {
+        state.timerTotalSec = snapshot.timerTotalSec;
+        state.timerRemainSec = state.isPlaying
+          ? Math.min(state.timerRemainSec, snapshot.timerTotalSec)
+          : snapshot.timerRemainSec;
+      }
+      if (state.isPlaying) syncAudioSession();
+      renderTimerUI();
+    }
+
+    persistTaper();
+    persistSession();
+    renderTaper();
+    showToast(snapshot ? '已结束减量计划，并恢复计划前的音量与定时' : '已结束阶梯减量计划');
   }
 
   /* ---------- 单轨试听 ---------- */
 
   let previewTimer = null;
   let previewBackup = null;
+  let previewEndsAt = 0;
 
   function togglePreviewMode() {
     state.previewMode = !state.previewMode;
@@ -1467,7 +1700,7 @@
     }
   }
 
-  function startPreview(trackId) {
+  async function startPreview(trackId) {
     const track = TRACKS.find(t => t.id === trackId);
     if (!track) return;
 
@@ -1491,8 +1724,16 @@
     renderNowPlayingSummary();
     syncRunningAudioTracks();
     if (!state.isPlaying) {
-      startPlayback();
+      await startPlayback();
     }
+    if (!previewBackup || !state.previewMode || !state.isPlaying) {
+      if (previewBackup) endPreview(true);
+      return;
+    }
+    if (typeof audio.startPreviewWindow === 'function') {
+      audio.startPreviewWindow(PREVIEW_SEC);
+    }
+    previewEndsAt = Date.now() + PREVIEW_SEC * 1000 + 250;
     showToast('试听「' + track.name + '」· ' + PREVIEW_SEC + ' 秒后自动结束');
 
     if (previewTimer) clearTimeout(previewTimer);
@@ -1504,6 +1745,8 @@
       clearTimeout(previewTimer);
       previewTimer = null;
     }
+    if (typeof audio.endPreviewWindow === 'function') audio.endPreviewWindow();
+    previewEndsAt = 0;
     if (!previewBackup) return;
 
     previewBackup.tracks.forEach(s => {
@@ -1522,6 +1765,8 @@
     persistSession();
     syncRunningAudioTracks();
     if (!wasPlaying && state.isPlaying) {
+      // 试听不是一次睡眠记录；即使计时器在后台被延迟，也不要写入记录。
+      state.sessionStartedAt = 0;
       pausePlayback(false);
     }
     if (!silent) showToast('试听结束，已恢复原来的混音');
@@ -1559,31 +1804,30 @@
   }
 
   function importPresetsFile(file) {
+    if (file.size > 256 * 1024) {
+      showToast('文件太大，请选择不超过 256 KB 的收藏文件');
+      return;
+    }
     const reader = new FileReader();
     reader.onload = () => {
       try {
         const parsed = JSON.parse(String(reader.result));
-        const list = Array.isArray(parsed)
+        const source = Array.isArray(parsed)
           ? parsed
           : (parsed && Array.isArray(parsed.presets) ? parsed.presets : null);
-        if (!list || !list.length) {
+        if (!source || !source.length) {
           showToast('文件里没有可导入的收藏');
           return;
         }
+        const list = source.slice(0, 60);
         let count = 0;
         list.forEach(p => {
-          if (!p || !p.name || !p.mix || typeof p.mix !== 'object') return;
-          const name = String(p.name).trim().slice(0, 24);
-          if (!name) return;
-          const normalized = name.toLowerCase();
+          const preset = normalizePreset(p, 'p_' + Date.now().toString(36) + '_' + count);
+          if (!preset) return;
+          const normalized = preset.name.toLowerCase();
           state.savedPresets = state.savedPresets.filter(x => String(x.name).trim().toLowerCase() !== normalized);
-          state.savedPresets.unshift({
-            id: 'p_' + Date.now() + '_' + count,
-            name: name,
-            minutes: Number(p.minutes) || 0,
-            toneWarmth: p.toneWarmth === 'deep' ? 'deep' : 'standard',
-            mix: p.mix
-          });
+          preset.id = 'p_' + Date.now().toString(36) + '_' + count + '_' + Math.random().toString(36).slice(2, 5);
+          state.savedPresets.unshift(preset);
           count++;
         });
         state.savedPresets = state.savedPresets.slice(0, MAX_PRESETS);
@@ -1666,6 +1910,7 @@
 
   let onboardIndex = 0;
   let onboardPicked = { age: null, scene: null };
+  let onboardReturnFocus = null;
 
   function renderOnboard() {
     if (!onboardOverlay) return;
@@ -1677,12 +1922,14 @@
     const picked = onboardIndex === 0 ? onboardPicked.age : onboardPicked.scene;
     onboardChoices.innerHTML = step.choices().map(function (c) {
       return '<button type="button" class="onboard-choice' + (c.id === picked ? ' is-picked' : '') +
+        '" aria-pressed="' + (c.id === picked ? 'true' : 'false') +
         '" data-onboard-choice="' + escapeHtml(c.id) + '">' + escapeHtml(c.label) + '</button>';
     }).join('');
   }
 
   function openOnboarding() {
     if (!onboardOverlay) return;
+    onboardReturnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     onboardIndex = 0;
     onboardPicked = { age: state.currentAgeId, scene: state.activeSceneId };
     renderOnboard();
@@ -1690,6 +1937,11 @@
     onboardOverlay.setAttribute('aria-hidden', 'false');
     document.documentElement.style.overflow = 'hidden';
     document.body.style.overflow = 'hidden';
+    window.setTimeout(() => {
+      if (!onboardOverlay.classList.contains('is-open')) return;
+      const firstChoice = onboardChoices.querySelector('.onboard-choice');
+      (firstChoice || onboardNextBtn).focus();
+    }, 40);
   }
 
   function closeOnboarding() {
@@ -1703,6 +1955,14 @@
     try {
       localStorage.setItem(ONBOARD_KEY, '1');
     } catch (e) {}
+    const canRestore = onboardReturnFocus && onboardReturnFocus.isConnected &&
+      typeof onboardReturnFocus.matches === 'function' &&
+      onboardReturnFocus.matches('a[href], button, input, select, textarea, summary, [tabindex]');
+    const target = canRestore ? onboardReturnFocus : playToggleBtn;
+    onboardReturnFocus = null;
+    if (target) {
+      try { target.focus({ preventScroll: true }); } catch (e) {}
+    }
   }
 
   function advanceOnboarding() {
@@ -1736,47 +1996,76 @@
         clearTimeout(resetArmTimer);
         resetArmTimer = null;
       }
-      if (resetDefaultLabel) resetDefaultLabel.textContent = '恢复默认';
+      if (resetDefaultLabel) resetDefaultLabel.textContent = '重置混音';
       resetDefaultBtn.classList.remove('is-armed');
       setToneWarmth('standard', true);
       if (state.calmBoostActive) stopCalmBoost(true);
       applyAgePreset(state.currentAgeId, true);
-      showToast('已恢复当前月龄默认配比');
+      showToast('已重置为当前月龄默认混音');
       return;
     }
     resetArmed = true;
-    if (resetDefaultLabel) resetDefaultLabel.textContent = '确认恢复？';
+    if (resetDefaultLabel) resetDefaultLabel.textContent = '确认重置？';
     resetDefaultBtn.classList.add('is-armed');
     if (resetArmTimer) clearTimeout(resetArmTimer);
     resetArmTimer = setTimeout(function () {
       resetArmed = false;
-      if (resetDefaultLabel) resetDefaultLabel.textContent = '恢复默认';
+      if (resetDefaultLabel) resetDefaultLabel.textContent = '重置混音';
       resetDefaultBtn.classList.remove('is-armed');
     }, 3000);
+  }
+
+  function getTopDialog() {
+    if (onboardOverlay && onboardOverlay.classList.contains('is-open')) return onboardOverlay;
+    if (state.nightLightOpen && nightLightOverlay) return nightLightOverlay;
+    if (state.guideOpen && sleepGuideOverlay) return sleepGuideOverlay;
+    return null;
+  }
+
+  function getDialogFocusable(container) {
+    return Array.from(container.querySelectorAll(
+      'a[href], button:not([disabled]):not([hidden]), input:not([disabled]):not([hidden]), ' +
+      'select:not([disabled]):not([hidden]), textarea:not([disabled]):not([hidden]), summary, [tabindex]:not([tabindex="-1"])'
+    )).filter(el => el.offsetParent !== null || el === document.activeElement);
   }
 
   /* ======================== Event Listeners ======================== */
   playToggleBtn.addEventListener('click', togglePlay);
 
   window.addEventListener('keydown', e => {
-    if (e.key === 'Tab' && state.guideOpen) {
-      const focusables = sleepGuideOverlay.querySelectorAll('button:not([hidden]):not([disabled]), summary, [tabindex="0"]');
-      if (focusables.length) {
-        const first = focusables[0];
-        const last = focusables[focusables.length - 1];
-        if (e.shiftKey && document.activeElement === first) {
-          e.preventDefault();
-          last.focus();
-        } else if (!e.shiftKey && document.activeElement === last) {
-          e.preventDefault();
-          first.focus();
-        }
+    if (e.key === 'Tab') {
+      const dialog = getTopDialog();
+      if (!dialog) return;
+      const focusables = getDialogFocusable(dialog);
+      if (!focusables.length) {
+        e.preventDefault();
+        if (typeof dialog.focus === 'function') dialog.focus();
+        return;
+      }
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      const active = document.activeElement;
+      if (!dialog.contains(active)) {
+        e.preventDefault();
+        (e.shiftKey ? last : first).focus();
+      } else if (e.shiftKey && active === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && active === last) {
+        e.preventDefault();
+        first.focus();
       }
       return;
     }
     if (e.key === 'Escape') {
       if (state.nightLightOpen) {
-        closeNightLight();
+        // 夜灯必须长按才能退出，避免睡梦中误触把灯关掉。
+        // Esc 只取消正在进行的长按，不关闭夜灯。
+        cancelUnlockHold();
+        return;
+      }
+      if (onboardOverlay && onboardOverlay.classList.contains('is-open')) {
+        closeOnboarding();
         return;
       }
       if (state.guideOpen) {
@@ -1784,9 +2073,10 @@
         return;
       }
     }
-    if (e.code === 'Space' && !state.nightLightOpen && !state.guideOpen) {
+    if (e.code === 'Space' && !getTopDialog()) {
       const tag = document.activeElement && document.activeElement.tagName;
-      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || tag === 'BUTTON' || tag === 'SUMMARY') return;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || tag === 'BUTTON' || tag === 'SUMMARY' ||
+          (document.activeElement && document.activeElement.isContentEditable)) return;
       e.preventDefault();
       togglePlay();
     }
@@ -1828,6 +2118,7 @@
 
   fadeSelect.addEventListener('change', e => {
     state.fadeDurationSec = Number(e.target.value);
+    if (state.isPlaying) syncAudioSession();
     renderTimerUI();
     persistSession();
     showToast(`停止前 ${state.fadeDurationSec} 秒渐弱`);
@@ -1977,6 +2268,7 @@
   if (endChimeToggle) {
     endChimeToggle.addEventListener('change', e => {
       state.endChime = e.target.checked;
+      if (state.isPlaying) syncAudioSession();
       persistSession();
       showToast(state.endChime ? '定时结束时将播放提示音' : '已关闭结束提示音');
     });
@@ -1986,22 +2278,75 @@
     previewModeBtn.addEventListener('click', togglePreviewMode);
   }
 
+  if (toggleTracksBtn) {
+    toggleTracksBtn.addEventListener('click', () => {
+      state.tracksShowAll = !state.tracksShowAll;
+      renderTracks();
+    });
+  }
+
+  if (toggleLogListBtn) {
+    toggleLogListBtn.addEventListener('click', () => {
+      logShowAll = !logShowAll;
+      renderSleepLog();
+      const firstNew = sleepLogList.querySelectorAll('.log-item')[8];
+      if (logShowAll && firstNew) firstNew.scrollIntoView({ block: 'nearest' });
+    });
+  }
+
+  if (sleepFeedback) {
+    sleepFeedback.addEventListener('click', e => {
+      const btn = e.target.closest('[data-sleep-feedback]');
+      if (!btn) return;
+      const choice = btn.dataset.sleepFeedback;
+      if (choice === 'dismiss') {
+        hideSleepFeedback();
+        return;
+      }
+      const entry = state.sleepLog.find(x => x.id && x.id === feedbackEntryId);
+      if (entry) {
+        entry.sleepSuccess = choice === 'yes';
+        persistSleepLog();
+        renderSleepLog();
+        showToast(entry.sleepSuccess ? '已记录：宝宝入睡了' : '已记录：这次还没入睡');
+      }
+      hideSleepFeedback();
+    });
+  }
+
   if (taperToggleBtn) {
     taperToggleBtn.addEventListener('click', () => {
       if (state.taper.active) {
-        state.taper.active = false;
-        persistTaper();
-        renderTaper();
-        showToast('已结束阶梯减量计划');
+        clearTaperStartArm();
+        stopTaperPlan();
         return;
       }
-      state.taper.active = true;
-      state.taper.startedAt = Date.now();
-      state.taper.baseVolume = state.masterVolume;
-      state.taper.appliedStep = -1;
-      applyTaperStep(0, true);
-      showToast('已开启阶梯减量计划，每 3 天自动降一档');
+      if (!taperStartArmed) {
+        taperStartArmed = true;
+        renderTaper();
+        if (taperArmTimer) clearTimeout(taperArmTimer);
+        taperArmTimer = setTimeout(() => {
+          taperArmTimer = null;
+          taperStartArmed = false;
+          renderTaper();
+        }, 4000);
+        showToast('再点一次确认开启 · 计划会保留开量前的音量与定时，可随时结束并恢复');
+        return;
+      }
+      clearTaperStartArm();
+      startTaperPlan();
     });
+  }
+
+  function resetClearLogArm() {
+    clearLogArmed = false;
+    if (clearLogArmTimer) {
+      clearTimeout(clearLogArmTimer);
+      clearLogArmTimer = null;
+    }
+    if (!clearLogBtn) return;
+    clearLogBtn.textContent = '清空记录';
+    clearLogBtn.classList.remove('is-armed');
   }
 
   if (clearLogBtn) {
@@ -2010,7 +2355,19 @@
         showToast('还没有可清空的记录');
         return;
       }
+      if (!clearLogArmed) {
+        clearLogArmed = true;
+        clearLogBtn.textContent = '确认清空？';
+        clearLogBtn.classList.add('is-armed');
+        if (clearLogArmTimer) clearTimeout(clearLogArmTimer);
+        clearLogArmTimer = setTimeout(resetClearLogArm, 3500);
+        showToast('再次点按将清空全部睡眠记录');
+        return;
+      }
+      resetClearLogArm();
       state.sleepLog = [];
+      logShowAll = false;
+      hideSleepFeedback();
       persistSleepLog();
       renderSleepLog();
       showToast('已清空睡眠记录');
@@ -2049,6 +2406,9 @@
       if (onboardIndex === 0) onboardPicked.age = btn.dataset.onboardChoice;
       else if (onboardIndex === 1) onboardPicked.scene = btn.dataset.onboardChoice;
       renderOnboard();
+      const picked = Array.from(onboardChoices.querySelectorAll('.onboard-choice'))
+        .find(b => b.dataset.onboardChoice === btn.dataset.onboardChoice);
+      if (picked) picked.focus();
     });
   }
 
@@ -2123,6 +2483,7 @@
   let nlExtendArmTimer = null;
   let nlPlayArmed = false;
   let nlPlayArmTimer = null;
+  let nlReturnFocus = null;
 
   function resetNlPlayArm() {
     nlPlayArmed = false;
@@ -2206,10 +2567,18 @@
     syncThemeUI();
     syncWakeLock();
     syncMistHorizonLoop();
+    const target = nlReturnFocus && nlReturnFocus.isConnected ? nlReturnFocus : openNightLightBtn;
+    nlReturnFocus = null;
+    if (target) {
+      try { target.focus({ preventScroll: true }); } catch (e) {}
+    }
   }
 
   openNightLightBtn.addEventListener('click', () => {
     hideToast();
+    nlReturnFocus = document.activeElement instanceof HTMLElement && !nightLightOverlay.contains(document.activeElement)
+      ? document.activeElement
+      : openNightLightBtn;
     state.nightLightOpen = true;
     startWallClockLoop();
     resetNlExtendArm();
@@ -2224,6 +2593,7 @@
     syncWakeLock();
     syncMistHorizonLoop();
     syncMiniPlayerVisibility();
+    try { unlockHoldBtn.focus({ preventScroll: true }); } catch (e) {}
   });
 
   nlBrightnessSlider.addEventListener('input', e => {
@@ -2275,6 +2645,19 @@
   }
 
   unlockHoldBtn.addEventListener('contextmenu', e => e.preventDefault());
+  unlockHoldBtn.addEventListener('keydown', e => {
+    if (e.key !== ' ' && e.key !== 'Enter') return;
+    e.preventDefault();
+    if (e.repeat) return;
+    startUnlockHold(e);
+  });
+  unlockHoldBtn.addEventListener('keyup', e => {
+    if (e.key === ' ' || e.key === 'Enter') {
+      e.preventDefault();
+      cancelUnlockHold();
+    }
+  });
+  unlockHoldBtn.addEventListener('blur', cancelUnlockHold);
   if ('PointerEvent' in window) {
     unlockHoldBtn.addEventListener('pointerdown', startUnlockHold);
     window.addEventListener('pointerup', cancelUnlockHold);
@@ -2288,9 +2671,61 @@
   }
 
   /* ======================== PWA Service Worker Registration ======================== */
+  let swRegistration = null;
+  let updateCandidate = null;
+  let updateReloading = false;
+  let updateReloadTimer = null;
+
+  function showUpdateBanner(worker) {
+    if (!worker || !updateBanner) return;
+    updateCandidate = worker;
+    updateBanner.hidden = false;
+    updateBanner.classList.add('is-visible');
+  }
+
+  if (applyUpdateBtn) {
+    applyUpdateBtn.addEventListener('click', () => {
+      if (!updateCandidate && swRegistration && swRegistration.waiting) {
+        updateCandidate = swRegistration.waiting;
+      }
+      updateReloading = true;
+      applyUpdateBtn.disabled = true;
+      applyUpdateBtn.textContent = '更新中…';
+
+      if (updateCandidate) {
+        updateCandidate.postMessage({ type: 'SKIP_WAITING' });
+        if (updateReloadTimer) clearTimeout(updateReloadTimer);
+        // 极少数浏览器不会派发 controllerchange，兜底再刷新一次
+        updateReloadTimer = setTimeout(() => {
+          if (updateReloading) window.location.reload();
+        }, 3000);
+      } else {
+        window.location.reload();
+      }
+    });
+  }
+
   if ((location.protocol === 'http:' || location.protocol === 'https:') && 'serviceWorker' in navigator) {
     window.addEventListener('load', () => {
-      navigator.serviceWorker.register('./sw.js').catch(() => {});
+      navigator.serviceWorker.register('./sw.js').then(reg => {
+        swRegistration = reg;
+        if (reg.waiting) showUpdateBanner(reg.waiting);
+        reg.addEventListener('updatefound', () => {
+          const installing = reg.installing;
+          if (!installing) return;
+          installing.addEventListener('statechange', () => {
+            if (installing.state === 'installed' && navigator.serviceWorker.controller) {
+              showUpdateBanner(installing);
+            }
+          });
+        });
+      }).catch(() => {});
+      navigator.serviceWorker.addEventListener('controllerchange', () => {
+        if (updateReloading) {
+          if (updateReloadTimer) clearTimeout(updateReloadTimer);
+          window.location.reload();
+        }
+      });
     });
   }
 
@@ -2329,7 +2764,6 @@
   renderPlayState();
   renderTimerUI();
   updateWallClock();
-  setInterval(updateWallClock, 15000);
   updateNightLightStyle();
   resizeMistCanvas();
   syncMistHorizonLoop();

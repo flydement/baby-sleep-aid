@@ -1,26 +1,33 @@
 {
   "name": "小眠",
   "short_name": "小眠",
+  "id": "./",
   "description": "0-6 岁婴幼儿与儿童床头白噪音、摇篮曲与分龄安睡助手，内置实时双声道声景合成与暗房夜灯。",
   "lang": "zh-CN",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#f2f4f0",
-  "theme_color": "#215246",
+  "background_color": "#f1ecdf",
+  "theme_color": "#20382f",
   "icons": [
     {
-      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23215246'/%3E%3Cpath d='M36 16a16 16 0 1 0 12 26.5A14 14 0 0 1 36 16z' fill='%23f2f4f0'/%3E%3C/svg%3E",
-      "sizes": "any",
-      "type": "image/svg+xml",
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='128' fill='%23215246'/%3E%3Cpath d='M288 128a128 128 0 1 0 96 212A112 112 0 0 1 288 128z' fill='%23f2f4f0'/%3E%3C/svg%3E",
+      "src": "icons/icon-512.png",
       "sizes": "512x512",
-      "type": "image/svg+xml",
-      "purpose": "any maskable"
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     }
   ]
 }

@@ -1,6 +1,6 @@
 'use strict';
 
-const CACHE_NAME = 'xiaomian-v7';
+const CACHE_NAME = 'xiaomian-v10';
 const PRECACHE_ASSETS = [
   './',
   './index.html',
@@ -9,14 +9,24 @@ const PRECACHE_ASSETS = [
   './synth.js',
   './audio.js',
   './app.js',
-  './manifest.webmanifest'
+  './manifest.webmanifest',
+  './icons/icon-192.png',
+  './icons/icon-512.png',
+  './icons/icon-maskable-512.png',
+  './icons/apple-touch-icon.png'
 ];
 
 self.addEventListener('install', (event) => {
-  self.skipWaiting();
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) => cache.addAll(PRECACHE_ASSETS))
   );
+});
+
+// 新版本先停在 waiting，由页面提示用户后显式接管，避免正在哄睡时被强制刷新打断
+self.addEventListener('message', (event) => {
+  if (event.data && event.data.type === 'SKIP_WAITING') {
+    self.skipWaiting();
+  }
 });
 
 self.addEventListener('activate', (event) => {
