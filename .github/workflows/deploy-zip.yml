@@ -36,24 +36,36 @@ jobs:
             ZIP_FILE=$(ls -t uploads/*.zip 2>/dev/null | head -n 1 || true)
           fi
 
-          if [ -z "$ZIP_FILE" ]; then
-            echo "No .zip package found in root (baby-sleep-aid.zip) or uploads/."
-            exit 1
-          fi
-
-          echo "zip_file=$ZIP_FILE" >> "$GITHUB_OUTPUT"
           rm -rf _site
           mkdir -p _site
-          unzip -o "$ZIP_FILE" -d _site
 
-          # If the zip contains a single nested folder with index.html, flatten it
-          if [ ! -f "_site/index.html" ]; then
-            NESTED=$(find _site -maxdepth 2 -name "index.html" | head -n 1 || true)
-            if [ -n "$NESTED" ]; then
-              NESTED_DIR=$(dirname "$NESTED")
-              mv "$NESTED_DIR"/* _site/
+          if [ -n "$ZIP_FILE" ]; then
+            echo "zip_file=$ZIP_FILE" >> "$GITHUB_OUTPUT"
+            unzip -o "$ZIP_FILE" -d _site
+            # If the zip contains a single nested folder with index.html, flatten it
+            if [ ! -f "_site/index.html" ]; then
+              NESTED=$(find _site -maxdepth 2 -name "index.html" | head -n 1 || true)
+              if [ -n "$NESTED" ]; then
+                NESTED_DIR=$(dirname "$NESTED")
+                mv "$NESTED_DIR"/* _site/
+              fi
             fi
+          else
+            # 没有上传压缩包时，直接用仓库源码构建，避免线上产物与源码分叉
+            echo "No .zip package found; building from repository sources."
+            echo "zip_file=(built from source)" >> "$GITHUB_OUTPUT"
+            cp index.html styles.css content.js synth.js audio.js app.js sw.js manifest.webmanifest README.md _site/
           fi
+
+      - name: Validate unpacked package
+        run: |
+          set -e
+          for f in content.js synth.js audio.js app.js sw.js; do
+            node --check "_site/$f"
+          done
+          mkdir -p _site/tools
+          cp tools/verify-synth.js _site/tools/
+          node _site/tools/verify-synth.js
 
       - name: Setup GitHub Pages
         uses: actions/configure-pages@v5

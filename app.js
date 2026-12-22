@@ -24,6 +24,9 @@
   const TRACKS = Array.isArray(contentModule.TRACKS) ? contentModule.TRACKS : [];
   const SCENE_RECIPES = Array.isArray(contentModule.SCENE_RECIPES) ? contentModule.SCENE_RECIPES : [];
   const SLEEP_FAQ = Array.isArray(contentModule.SLEEP_FAQ) ? contentModule.SLEEP_FAQ : [];
+  const TAPER_STEPS = Array.isArray(contentModule.TAPER_STEPS) && contentModule.TAPER_STEPS.length
+    ? contentModule.TAPER_STEPS
+    : [{ days: 0, volumeFactor: 1, minutes: 45, label: '第 1 步 · 原音量 · 45 分钟' }];
 
   /* ======================== Audio Engine Resolution ======================== */
   const AudioEngineClass = window.XiaomianAudio && window.XiaomianAudio.BabyAudioEngine;
@@ -46,7 +49,13 @@
   /* ======================== App State & Persistence ======================== */
   const STORAGE_KEY = 'baby_sleep_aid_saved_presets_v1';
   const SESSION_KEY = 'baby_sleep_aid_session_v2';
+  const LOG_KEY = 'baby_sleep_aid_sleep_log_v1';
+  const TAPER_KEY = 'baby_sleep_aid_taper_v1';
+  const ONBOARD_KEY = 'baby_sleep_aid_onboard_v1';
   const CALM_BOOST_TOTAL_SEC = 180;
+  const MAX_PRESETS = 20;
+  const MAX_LOG_ENTRIES = 60;
+  const PREVIEW_SEC = 8;
 
   const state = {
     theme: 'mist', // 'mist' | 'dusk'
@@ -68,7 +77,13 @@
     nlTone: 'amber',
     calmBoostActive: false,
     calmBoostRemainSec: 0,
-    calmBoostLevel: 0
+    calmBoostLevel: 0,
+    keepAwake: false,
+    endChime: false,
+    previewMode: false,
+    sleepLog: [],
+    sessionStartedAt: 0,
+    taper: { active: false, startedAt: 0, baseVolume: 0.55, appliedStep: -1 }
   };
 
   TRACKS.forEach(t => {
@@ -133,6 +148,32 @@
   const unlockFill = document.getElementById('unlockFill');
   const waveCanvas = document.getElementById('waveCanvas');
   const toastEl = document.getElementById('toast');
+  const keepAwakeToggle = document.getElementById('keepAwakeToggle');
+  const endChimeToggle = document.getElementById('endChimeToggle');
+  const previewModeBtn = document.getElementById('previewModeBtn');
+  const sleepLogList = document.getElementById('sleepLogList');
+  const logSummaryMeta = document.getElementById('logSummaryMeta');
+  const taperToggleBtn = document.getElementById('taperToggleBtn');
+  const taperStatus = document.getElementById('taperStatus');
+  const taperCard = document.getElementById('taperCard');
+  const clearLogBtn = document.getElementById('clearLogBtn');
+  const exportPresetsBtn = document.getElementById('exportPresetsBtn');
+  const importPresetsBtn = document.getElementById('importPresetsBtn');
+  const importPresetsInput = document.getElementById('importPresetsInput');
+  const miniPlayer = document.getElementById('miniPlayer');
+  const miniTime = document.getElementById('miniTime');
+  const miniMix = document.getElementById('miniMix');
+  const miniPlayBtn = document.getElementById('miniPlayBtn');
+  const miniPlayIcon = document.getElementById('miniPlayIcon');
+  const countdownHint = document.getElementById('countdownHint');
+  const resetDefaultLabel = document.getElementById('resetDefaultLabel');
+  const onboardOverlay = document.getElementById('onboardOverlay');
+  const onboardStepEl = document.getElementById('onboardStep');
+  const onboardTitle = document.getElementById('onboardTitle');
+  const onboardDesc = document.getElementById('onboardDesc');
+  const onboardChoices = document.getElementById('onboardChoices');
+  const onboardNextBtn = document.getElementById('onboardNextBtn');
+  const onboardSkipBtn = document.getElementById('onboardSkipBtn');
 
   /* ======================== Helpers & Storage ======================== */
   let toastTimer = null;
@@ -231,7 +272,9 @@
         tracks: state.tracks,
         nlBrightness: state.nlBrightness,
         nlBreathing: state.nlBreathing,
-        nlTone: state.nlTone
+        nlTone: state.nlTone,
+        keepAwake: state.keepAwake,
+        endChime: state.endChime
       };
       localStorage.setItem(SESSION_KEY, JSON.stringify(payload));
     } catch (e) {}
@@ -268,6 +311,8 @@
       }
       if (typeof s.nlBreathing === 'boolean') state.nlBreathing = s.nlBreathing;
       if (s.nlTone === 'red' || s.nlTone === 'amber') state.nlTone = s.nlTone;
+      if (typeof s.keepAwake === 'boolean') state.keepAwake = s.keepAwake;
+      if (typeof s.endChime === 'boolean') state.endChime = s.endChime;
       if (s.tracks && typeof s.tracks === 'object') {
         TRACKS.forEach(t => {
           const saved = s.tracks[t.id];
@@ -288,7 +333,9 @@
   let wakeLockSentinel = null;
   async function syncWakeLock() {
     if (!('wakeLock' in navigator)) return;
-    const shouldHold = state.nightLightOpen || state.isPlaying;
+    // 播放时默认允许手机自动熄屏：定时结束与淡出已由音频时钟接管，
+    // 熄屏后声音依旧准时停止。只有进入夜灯、或手动开启「保持常亮」才锁屏。
+    const shouldHold = state.nightLightOpen || (state.isPlaying && state.keepAwake);
     try {
       if (shouldHold && !wakeLockSentinel && document.visibilityState === 'visible') {
         wakeLockSentinel = await navigator.wakeLock.request('screen');
@@ -306,11 +353,21 @@
     if (document.visibilityState === 'visible') {
       syncWakeLock();
       if (state.nightLightOpen) updateWallClock();
+      syncTaperPlan();
       if (state.isPlaying) {
         if (typeof audio.unlock === 'function') {
           audio.unlock().catch(() => {});
         } else if (typeof audio.ensureContext === 'function') {
           audio.ensureContext().catch(() => {});
+        }
+        // 页面被系统挂起期间音频时钟仍在推进，回到前台后按音频时钟校准
+        const remain = typeof audio.getSessionRemaining === 'function' ? audio.getSessionRemaining() : null;
+        if (remain !== null && remain !== undefined) {
+          state.timerRemainSec = Math.max(0, remain);
+          renderTimerUI();
+          if (state.timerRemainSec <= 0) {
+            pausePlayback(true);
+          }
         }
       }
     }
@@ -506,15 +563,18 @@
   /* ======================== Rendering ======================== */
   function renderNowPlayingSummary() {
     const list = getEnabledTracks();
+    const summary = list.length ? list.map(t => t.name).join(' · ') : '';
     if (!list.length) {
       nowPlayingMix.textContent = '尚未开启声景，点按下方声景块即可开启';
       nlMixLabel.textContent = '未开启声景';
     } else {
-      const summary = list.map(t => t.name).join(' · ');
       nowPlayingMix.textContent = summary;
       nlMixLabel.textContent = summary;
     }
     activeTrackCount.textContent = `点按开关 · 滑动调音（${list.length} / ${TRACKS.length}）`;
+    if (miniMix) {
+      miniMix.textContent = list.length ? summary : '尚未开启声景';
+    }
     syncMediaSession();
   }
 
@@ -527,6 +587,7 @@
           role="tab"
           class="age-tab"
           aria-selected="${active}"
+          aria-controls="mixerSection"
           tabindex="${active ? '0' : '-1'}"
           data-age="${escapeHtml(p.id)}"
         >
@@ -584,6 +645,7 @@
       const st = state.tracks[t.id];
       const pct = Math.round(st.volume * 100);
       const iconSvg = TRACK_ICONS[t.id] || TRACK_ICONS.pink;
+      const ariaText = t.name + '，' + (st.enabled ? '已开启' : '已关闭') + '，音量 ' + pct + '%';
       return `
         <div class="sound-pad ${st.enabled ? 'enabled' : ''}" data-track-card="${escapeHtml(t.id)}">
           <div class="pad-fill" data-pad-fill="${escapeHtml(t.id)}" style="width:${pct}%"></div>
@@ -592,26 +654,29 @@
             class="pad-toggle"
             data-toggle-track="${escapeHtml(t.id)}"
             aria-pressed="${st.enabled}"
-            aria-label="切换${escapeHtml(t.name)}"
+            aria-label="${escapeHtml(ariaText)}"
           >
             <span class="pad-title-wrap">
               ${iconSvg}
               <span class="pad-name">${escapeHtml(t.name)}</span>
             </span>
-            <span class="pad-state" data-vol-label="${escapeHtml(t.id)}">${st.enabled ? formatPctHtml(pct) : '关'}</span>
+            <span class="pad-state" data-state-label="${escapeHtml(t.id)}">${st.enabled ? '开' : '关'}</span>
           </button>
           <div class="pad-bottom">
             <span class="pad-cue">${escapeHtml(t.meta)}</span>
-            <input
-              type="range"
-              class="pad-slider ${st.enabled ? '' : 'is-off'}"
-              min="5"
-              max="100"
-              value="${pct}"
-              style="--fill: ${((pct - 5) / 95) * 100}%"
-              data-vol-track="${escapeHtml(t.id)}"
-              aria-label="${escapeHtml(t.name)}音量"
-            />
+            <div class="pad-volume">
+              <span class="pad-vol-value" data-vol-label="${escapeHtml(t.id)}">${formatPctHtml(pct)}</span>
+              <input
+                type="range"
+                class="pad-slider ${st.enabled ? '' : 'is-off'}"
+                min="5"
+                max="100"
+                value="${pct}"
+                style="--fill: ${((pct - 5) / 95) * 100}%"
+                data-vol-track="${escapeHtml(t.id)}"
+                aria-label="${escapeHtml(t.name)}音量"
+              />
+            </div>
           </div>
         </div>
       `;
@@ -624,6 +689,19 @@
     const isContinuous = state.timerTotalSec === 0;
     countdownDisplay.classList.toggle('is-text-mode', isContinuous);
     countdownDisplay.innerHTML = formatTimeHtml(state.timerRemainSec);
+
+    // 夜里不用读秒表：一行粗颗粒的「剩余约 X 分钟」更好认
+    if (countdownHint) {
+      if (isContinuous) {
+        countdownHint.textContent = '持续播放 · 手动停止';
+      } else {
+        const mins = Math.max(1, Math.ceil(state.timerRemainSec / 60));
+        countdownHint.textContent = '剩余约 ' + mins + ' 分钟';
+      }
+    }
+    if (miniTime) {
+      miniTime.textContent = isContinuous ? '持续播放' : formatTime(state.timerRemainSec);
+    }
 
     nlTimeDisplay.classList.toggle('is-text-mode', isContinuous);
     nlTimeDisplay.innerHTML = isContinuous ? '持续播放' : formatTimeHtml(state.timerRemainSec);
@@ -660,6 +738,8 @@
     appRoot.classList.toggle('is-playing', state.isPlaying);
     playIcon.innerHTML = state.isPlaying ? PAUSE_SVG : PLAY_SVG;
     playToggleBtn.setAttribute('aria-label', state.isPlaying ? '暂停播放' : '开始播放');
+    if (miniPlayIcon) miniPlayIcon.innerHTML = state.isPlaying ? PAUSE_SVG : PLAY_SVG;
+    if (miniPlayBtn) miniPlayBtn.setAttribute('aria-label', state.isPlaying ? '暂停播放' : '开始播放');
     nlStatusLabel.textContent = state.isPlaying ? '播放中 · 夜灯防误触' : '已暂停 · 夜灯防误触';
     resetNlPlayArm();
     syncMediaSession();
@@ -715,6 +795,7 @@
           role="tab"
           class="age-tab"
           aria-selected="${active}"
+          aria-controls="guideBody"
           tabindex="${active ? '0' : '-1'}"
           data-guide-age="${escapeHtml(p.id)}"
         >
@@ -908,12 +989,34 @@
     showToast(`已切换场景「${recipe.name}」`);
   }
 
+  /**
+   * 把当前剩余时间同步给音频时钟。
+   * 结束时间写在采样时钟上，因此页面被挂起（息屏 / 切后台）也必定准时淡出静音。
+   */
+  function syncAudioSession() {
+    if (!state.isPlaying) return;
+    if (typeof audio.updateSession !== 'function') return;
+    // 以状态里的剩余时间为准（用户刚改过时它才是新的），再写回音频时钟
+    const remain = Math.max(0, state.timerRemainSec);
+    audio.updateSession(state.timerTotalSec > 0 ? remain : 0, state.fadeDurationSec);
+  }
+
   function setTimerMinutes(minutes, silent) {
     const m = Math.max(0, Math.min(240, Number(minutes) || 0));
+    // 改动时长时保留已经播出的部分：点「45 分」不应该让正在进行的计时归零重来
+    const elapsed = state.timerTotalSec > 0
+      ? Math.max(0, state.timerTotalSec - state.timerRemainSec)
+      : 0;
     state.timerTotalSec = m * 60;
-    state.timerRemainSec = m * 60;
+    if (m === 0) {
+      state.timerRemainSec = 0;
+    } else {
+      state.timerRemainSec = Math.max(0, state.timerTotalSec - elapsed);
+      // 新时长比已播时间还短时，直接从头开始新一轮
+      if (state.timerRemainSec <= 0) state.timerRemainSec = state.timerTotalSec;
+    }
     if (state.isPlaying) {
-      audio.setFadeMultiplier(1.0);
+      syncAudioSession();
     }
     renderTimerUI();
     persistSession();
@@ -924,14 +1027,15 @@
 
   function extendTimerByTenMinutes() {
     if (state.timerTotalSec === 0) {
-      setTimerMinutes(10, false);
+      showToast('当前为持续播放，无需延长');
       return;
     }
     const maxSec = 240 * 60;
+    const elapsed = Math.max(0, state.timerTotalSec - state.timerRemainSec);
     state.timerTotalSec = Math.min(maxSec, state.timerTotalSec + 600);
-    state.timerRemainSec = Math.min(state.timerTotalSec, state.timerRemainSec + 600);
-    if (state.isPlaying && state.timerRemainSec > state.fadeDurationSec) {
-      audio.setFadeMultiplier(1.0);
+    state.timerRemainSec = Math.max(0, state.timerTotalSec - elapsed);
+    if (state.isPlaying) {
+      syncAudioSession();
     }
     renderTimerUI();
     persistSession();
@@ -950,6 +1054,7 @@
       state.timerRemainSec = state.timerTotalSec;
     }
     state.isPlaying = true;
+    state.sessionStartedAt = Date.now();
     const myToken = ++playSessionToken;
     renderPlayState();
     renderTimerUI();
@@ -957,11 +1062,8 @@
     if (typeof audio.setToneWarmth === 'function') {
       audio.setToneWarmth(state.toneWarmth);
     }
-    let initialFade = 1.0;
-    if (state.timerTotalSec > 0 && state.timerRemainSec <= state.fadeDurationSec) {
-      const fadeRatio = state.fadeDurationSec > 0 ? state.timerRemainSec / state.fadeDurationSec : 0;
-      initialFade = Math.max(0.0001, fadeRatio * fadeRatio);
-    }
+    // 结束淡出改由音频时钟排程，启动时的增益保持满值即可
+    const initialFade = 1.0;
     try {
       await audio.startAllEnabled(state.tracks, state.masterVolume, () => state.isPlaying && playSessionToken === myToken, initialFade);
     } catch (err) {
@@ -976,6 +1078,14 @@
     if (state.isPlaying && playSessionToken === myToken) {
       if (state.calmBoostActive && typeof audio.setCalmBoost === 'function') {
         audio.setCalmBoost(state.calmBoostLevel);
+      }
+      // 把结束时间交给音频时钟：页面被系统挂起时，到点依旧准时柔和静音
+      if (state.timerTotalSec > 0 && typeof audio.startSession === 'function') {
+        audio.startSession(state.timerRemainSec, state.fadeDurationSec);
+        // 结束提示音同样写在音频时钟上，页面挂起也准时响起
+        if (state.endChime && typeof audio.scheduleEndChime === 'function') {
+          audio.scheduleEndChime(state.timerRemainSec);
+        }
       }
       startCountdownLoop();
     }
@@ -997,6 +1107,7 @@
       stopCalmBoost(true);
     }
     audio.stopAllGentle();
+    recordSleepSession(completed);
     renderPlayState();
     renderTimerUI();
     if (completed) {
@@ -1009,6 +1120,7 @@
   function startCountdownLoop() {
     stopCountdownLoop();
     let lastTs = Date.now();
+    let lastClockRemain = null;
     countdownInterval = setInterval(() => {
       if (!state.isPlaying) return;
       const now = Date.now();
@@ -1016,13 +1128,17 @@
       lastTs = now;
 
       if (state.timerTotalSec > 0) {
-        state.timerRemainSec = Math.max(0, state.timerRemainSec - dt);
-        if (state.timerRemainSec <= state.fadeDurationSec) {
-          const fadeRatio = state.fadeDurationSec > 0 ? state.timerRemainSec / state.fadeDurationSec : 0;
-          audio.setFadeMultiplier(Math.max(0.0001, fadeRatio * fadeRatio));
+        // 剩余时间以音频时钟为准（页面被挂起时它照常推进）；
+        // 若音频时钟没有推进（音频被系统中断 / 无输出设备），退回 JS 计时兜底。
+        const clockRemain = typeof audio.getSessionRemaining === 'function' ? audio.getSessionRemaining() : null;
+        const clockAlive = clockRemain !== null && clockRemain !== undefined &&
+          (lastClockRemain === null || clockRemain < lastClockRemain - 0.01);
+        if (clockAlive) {
+          state.timerRemainSec = Math.max(0, clockRemain);
         } else {
-          audio.setFadeMultiplier(1.0);
+          state.timerRemainSec = Math.max(0, state.timerRemainSec - dt);
         }
+        lastClockRemain = clockRemain;
         renderTimerUI();
         if (state.timerRemainSec <= 0) {
           pausePlayback(true);
@@ -1169,6 +1285,476 @@
     }
   }
 
+  /* ======================== 睡眠记录 · 阶梯减量 · 试听 · 收藏备份 ======================== */
+
+  function loadSleepLog() {
+    try {
+      const raw = localStorage.getItem(LOG_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) state.sleepLog = parsed.slice(0, MAX_LOG_ENTRIES);
+      }
+    } catch (e) {}
+  }
+
+  function persistSleepLog() {
+    try {
+      localStorage.setItem(LOG_KEY, JSON.stringify(state.sleepLog));
+    } catch (e) {}
+  }
+
+  /** 记下这一晚用了哪种声景、播了多久、是否自然入睡 */
+  function recordSleepSession(completed) {
+    const elapsedSec = state.sessionStartedAt ? (Date.now() - state.sessionStartedAt) / 1000 : 0;
+    // 不足 10 秒的误触不记录
+    if (elapsedSec < 10) return;
+    const elapsedMin = Math.max(1, Math.round(elapsedSec / 60));
+    const continuous = state.timerTotalSec <= 0;
+    const usedMin = elapsedMin;
+    const totalMin = continuous ? 0 : Math.round(state.timerTotalSec / 60);
+
+    const scene = SCENE_RECIPES.find(r => r.id === state.activeSceneId);
+    const age = AGE_PRESETS.find(p => p.id === state.currentAgeId);
+    const sceneName = scene ? scene.name : (age ? age.range + ' ' + age.tag : '自定义混音');
+
+    state.sleepLog.unshift({
+      ts: Date.now(),
+      ageId: state.currentAgeId,
+      sceneId: state.activeSceneId || null,
+      sceneName: sceneName,
+      minutes: totalMin,
+      usedMinutes: usedMin,
+      continuous: continuous,
+      completed: Boolean(completed)
+    });
+    state.sleepLog = state.sleepLog.slice(0, MAX_LOG_ENTRIES);
+    persistSleepLog();
+    renderSleepLog();
+  }
+
+  function renderSleepLog() {
+    if (!sleepLogList) return;
+    if (!state.sleepLog.length) {
+      sleepLogList.innerHTML = '<p class="log-empty">还没有记录。完成一次定时播放后，这里会记下用了哪种声景。</p>';
+      logSummaryMeta.textContent = '还没有记录';
+      return;
+    }
+
+    const now = Date.now();
+    const week = 7 * 24 * 3600 * 1000;
+    const recent = state.sleepLog.filter(e => now - e.ts < week);
+    const avg = recent.length
+      ? Math.round(recent.reduce((sum, e) => sum + (e.completed ? e.minutes : e.usedMinutes), 0) / recent.length)
+      : 0;
+    logSummaryMeta.textContent = recent.length
+      ? '近 7 天 ' + recent.length + ' 次 · 平均 ' + avg + ' 分钟'
+      : '共 ' + state.sleepLog.length + ' 次记录';
+
+    sleepLogList.innerHTML = state.sleepLog.slice(0, 8).map(e => {
+      const d = new Date(e.ts);
+      const time = (d.getMonth() + 1) + '-' + d.getDate() + ' ' +
+        String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+      const dur = e.continuous
+        ? '持续 ' + e.usedMinutes + ' 分钟'
+        : (e.completed ? e.minutes + ' 分钟' : '用时 ' + e.usedMinutes + ' 分钟');
+      const tag = (e.completed || e.continuous) ? '' : ' · 提前停';
+      return (
+        '<div class="log-item' + (e.completed || e.continuous ? '' : ' is-short') + '">' +
+          '<span class="log-item-main">' + escapeHtml(time) + ' · ' + escapeHtml(e.sceneName) + '</span>' +
+          '<span class="log-item-meta">' + escapeHtml(dur) + tag + '</span>' +
+        '</div>'
+      );
+    }).join('');
+  }
+
+  /* ---------- 阶梯减量助手 ---------- */
+
+  function loadTaper() {
+    try {
+      const raw = localStorage.getItem(TAPER_KEY);
+      if (!raw) return;
+      const parsed = JSON.parse(raw);
+      if (!parsed || typeof parsed !== 'object') return;
+      state.taper = {
+        active: Boolean(parsed.active),
+        startedAt: Number(parsed.startedAt) || 0,
+        baseVolume: typeof parsed.baseVolume === 'number' ? parsed.baseVolume : state.masterVolume,
+        appliedStep: typeof parsed.appliedStep === 'number' ? parsed.appliedStep : -1
+      };
+    } catch (e) {}
+  }
+
+  function persistTaper() {
+    try {
+      localStorage.setItem(TAPER_KEY, JSON.stringify(state.taper));
+    } catch (e) {}
+  }
+
+  function currentTaperStepIndex() {
+    if (!state.taper.active || !state.taper.startedAt) return -1;
+    const days = (Date.now() - state.taper.startedAt) / 86400000;
+    let idx = -1;
+    for (let i = 0; i < TAPER_STEPS.length; i++) {
+      if (days >= TAPER_STEPS[i].days) idx = i;
+    }
+    return idx;
+  }
+
+  function applyTaperStep(index, silent) {
+    const step = TAPER_STEPS[index];
+    if (!step) return;
+    state.taper.appliedStep = index;
+
+    const vol = Math.max(0.2, Math.min(1, state.taper.baseVolume * step.volumeFactor));
+    state.masterVolume = vol;
+    masterVolSlider.value = String(Math.round(vol * 100));
+    audio.setMasterVolume(vol);
+    renderVolumeSafety();
+
+    if (step.minutes > 0) {
+      state.timerTotalSec = step.minutes * 60;
+      state.timerRemainSec = step.minutes * 60;
+      if (state.isPlaying) syncAudioSession();
+      renderTimerUI();
+    }
+
+    persistTaper();
+    persistSession();
+    renderTaper();
+    if (!silent) showToast('减量计划已推进：' + step.label);
+  }
+
+  /** 计划跨天时自动降档：回到前台或重开应用都会补上 */
+  function syncTaperPlan() {
+    if (!state.taper.active) return;
+    const idx = currentTaperStepIndex();
+    if (idx >= 0 && idx !== state.taper.appliedStep) {
+      applyTaperStep(idx, false);
+    }
+  }
+
+  function renderTaper() {
+    if (!taperToggleBtn) return;
+    const t = state.taper;
+    if (taperCard) taperCard.classList.toggle('is-active', t.active);
+    if (!t.active) {
+      taperToggleBtn.textContent = '开始减量';
+      taperStatus.textContent = '未开启';
+      return;
+    }
+    const idx = currentTaperStepIndex();
+    const step = TAPER_STEPS[idx] || TAPER_STEPS[0];
+    const next = TAPER_STEPS[idx + 1];
+    const nextText = next ? '下次调整 ' + (next.days - step.days) + ' 天后' : '全部步骤已完成';
+    taperToggleBtn.textContent = '结束计划';
+    taperStatus.textContent = step.label + ' · ' + nextText;
+  }
+
+  /* ---------- 单轨试听 ---------- */
+
+  let previewTimer = null;
+  let previewBackup = null;
+
+  function togglePreviewMode() {
+    state.previewMode = !state.previewMode;
+    previewModeBtn.setAttribute('aria-pressed', String(state.previewMode));
+    previewModeBtn.classList.toggle('is-armed', state.previewMode);
+    if (state.previewMode) {
+      showToast('试听模式：点按任意声景，单独试听 ' + PREVIEW_SEC + ' 秒');
+    } else {
+      endPreview(true);
+      showToast('已退出试听模式');
+    }
+  }
+
+  function startPreview(trackId) {
+    const track = TRACKS.find(t => t.id === trackId);
+    if (!track) return;
+
+    if (!previewBackup) {
+      previewBackup = {
+        tracks: TRACKS.map(t => ({
+          id: t.id,
+          enabled: state.tracks[t.id].enabled,
+          volume: state.tracks[t.id].volume
+        })),
+        timerTotalSec: state.timerTotalSec,
+        timerRemainSec: state.timerRemainSec,
+        wasPlaying: state.isPlaying
+      };
+    }
+
+    TRACKS.forEach(t => {
+      state.tracks[t.id].enabled = (t.id === trackId);
+    });
+    renderTracks();
+    renderNowPlayingSummary();
+    syncRunningAudioTracks();
+    if (!state.isPlaying) {
+      startPlayback();
+    }
+    showToast('试听「' + track.name + '」· ' + PREVIEW_SEC + ' 秒后自动结束');
+
+    if (previewTimer) clearTimeout(previewTimer);
+    previewTimer = setTimeout(() => endPreview(false), PREVIEW_SEC * 1000);
+  }
+
+  function endPreview(silent) {
+    if (previewTimer) {
+      clearTimeout(previewTimer);
+      previewTimer = null;
+    }
+    if (!previewBackup) return;
+
+    previewBackup.tracks.forEach(s => {
+      if (!state.tracks[s.id]) return;
+      state.tracks[s.id].enabled = s.enabled;
+      state.tracks[s.id].volume = s.volume;
+    });
+    state.timerTotalSec = previewBackup.timerTotalSec;
+    state.timerRemainSec = previewBackup.timerRemainSec;
+    const wasPlaying = previewBackup.wasPlaying;
+    previewBackup = null;
+
+    renderTracks();
+    renderNowPlayingSummary();
+    renderTimerUI();
+    persistSession();
+    syncRunningAudioTracks();
+    if (!wasPlaying && state.isPlaying) {
+      pausePlayback(false);
+    }
+    if (!silent) showToast('试听结束，已恢复原来的混音');
+  }
+
+  /* ---------- 收藏备份 ---------- */
+
+  function exportPresets() {
+    if (!state.savedPresets.length) {
+      showToast('还没有可导出的收藏');
+      return;
+    }
+    const payload = {
+      app: 'xiaomian',
+      version: 1,
+      exportedAt: Date.now(),
+      presets: state.savedPresets
+    };
+    try {
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      const d = new Date();
+      const stamp = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+      a.href = url;
+      a.download = 'xiaomian-presets-' + stamp + '.json';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 2000);
+      showToast('已导出 ' + state.savedPresets.length + ' 条收藏');
+    } catch (e) {
+      showToast('导出失败，请稍后再试');
+    }
+  }
+
+  function importPresetsFile(file) {
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const parsed = JSON.parse(String(reader.result));
+        const list = Array.isArray(parsed)
+          ? parsed
+          : (parsed && Array.isArray(parsed.presets) ? parsed.presets : null);
+        if (!list || !list.length) {
+          showToast('文件里没有可导入的收藏');
+          return;
+        }
+        let count = 0;
+        list.forEach(p => {
+          if (!p || !p.name || !p.mix || typeof p.mix !== 'object') return;
+          const name = String(p.name).trim().slice(0, 24);
+          if (!name) return;
+          const normalized = name.toLowerCase();
+          state.savedPresets = state.savedPresets.filter(x => String(x.name).trim().toLowerCase() !== normalized);
+          state.savedPresets.unshift({
+            id: 'p_' + Date.now() + '_' + count,
+            name: name,
+            minutes: Number(p.minutes) || 0,
+            toneWarmth: p.toneWarmth === 'deep' ? 'deep' : 'standard',
+            mix: p.mix
+          });
+          count++;
+        });
+        state.savedPresets = state.savedPresets.slice(0, MAX_PRESETS);
+        persistSavedPresets();
+        renderSavedPresets();
+        showToast(count ? '已导入 ' + count + ' 条收藏' : '文件格式无法识别');
+      } catch (e) {
+        showToast('文件格式无法解析');
+      }
+    };
+    reader.onerror = () => showToast('读取文件失败');
+    reader.readAsText(file);
+  }
+
+  /* ======================== 常驻播放条 · 首启引导 · 恢复默认确认 ======================== */
+
+  let miniVisible = false;
+  function setMiniVisible(visible) {
+    if (miniVisible === visible) return;
+    miniVisible = visible;
+    if (!miniPlayer) return;
+    miniPlayer.classList.toggle('is-visible', visible);
+    miniPlayer.setAttribute('aria-hidden', String(!visible));
+    document.body.classList.toggle('has-mini', visible);
+  }
+
+  /** 舞台卡滚出视野后，在底部显示常驻播放条 */
+  function syncMiniPlayerVisibility() {
+    if (!miniPlayer) return;
+    // 桌面双栏布局左侧本身就吸顶，不需要常驻播放条
+    if (state.nightLightOpen || window.innerWidth >= 900) {
+      setMiniVisible(false);
+      return;
+    }
+    if (!stageCard) return;
+    const rect = stageCard.getBoundingClientRect();
+    setMiniVisible(rect.bottom < 76);
+  }
+
+  let miniScrollRaf = null;
+  function scheduleMiniSync() {
+    if (miniScrollRaf !== null) return;
+    miniScrollRaf = requestAnimationFrame(() => {
+      miniScrollRaf = null;
+      syncMiniPlayerVisibility();
+    });
+  }
+
+  window.addEventListener('scroll', scheduleMiniSync, { passive: true });
+  window.addEventListener('resize', scheduleMiniSync);
+
+  /* ---------- 首启引导 ---------- */
+
+  const ONBOARD_STEPS = [
+    {
+      title: '宝宝多大了？',
+      desc: '先选月龄，我们会配好合适的声景比例与定时。',
+      next: '下一步',
+      choices: function () {
+        return AGE_PRESETS.map(p => ({ id: p.id, label: p.range + ' ' + p.tag }));
+      }
+    },
+    {
+      title: '今晚是什么场景？',
+      desc: '选一个最接近的配方，之后随时可以调整。',
+      next: '开始',
+      choices: function () {
+        return SCENE_RECIPES.map(r => ({ id: r.id, label: r.name }));
+      }
+    },
+    {
+      title: '可以开始了',
+      desc: '把手机放在离婴儿床 1-2 米处，音量调到轻声细语的程度，点播放就能安心了。',
+      next: '完成',
+      choices: function () {
+        return [];
+      }
+    }
+  ];
+
+  let onboardIndex = 0;
+  let onboardPicked = { age: null, scene: null };
+
+  function renderOnboard() {
+    if (!onboardOverlay) return;
+    const step = ONBOARD_STEPS[onboardIndex];
+    onboardStepEl.textContent = (onboardIndex + 1) + ' / ' + ONBOARD_STEPS.length;
+    onboardTitle.textContent = step.title;
+    onboardDesc.textContent = step.desc;
+    onboardNextBtn.textContent = step.next;
+    const picked = onboardIndex === 0 ? onboardPicked.age : onboardPicked.scene;
+    onboardChoices.innerHTML = step.choices().map(function (c) {
+      return '<button type="button" class="onboard-choice' + (c.id === picked ? ' is-picked' : '') +
+        '" data-onboard-choice="' + escapeHtml(c.id) + '">' + escapeHtml(c.label) + '</button>';
+    }).join('');
+  }
+
+  function openOnboarding() {
+    if (!onboardOverlay) return;
+    onboardIndex = 0;
+    onboardPicked = { age: state.currentAgeId, scene: state.activeSceneId };
+    renderOnboard();
+    onboardOverlay.classList.add('is-open');
+    onboardOverlay.setAttribute('aria-hidden', 'false');
+    document.documentElement.style.overflow = 'hidden';
+    document.body.style.overflow = 'hidden';
+  }
+
+  function closeOnboarding() {
+    if (!onboardOverlay) return;
+    onboardOverlay.classList.remove('is-open');
+    onboardOverlay.setAttribute('aria-hidden', 'true');
+    if (!state.nightLightOpen && !state.guideOpen) {
+      document.documentElement.style.overflow = '';
+      document.body.style.overflow = '';
+    }
+    try {
+      localStorage.setItem(ONBOARD_KEY, '1');
+    } catch (e) {}
+  }
+
+  function advanceOnboarding() {
+    if (onboardIndex === 0) {
+      if (onboardPicked.age && onboardPicked.age !== state.currentAgeId) {
+        applyAgePreset(onboardPicked.age, true);
+      }
+      onboardIndex = 1;
+      renderOnboard();
+      return;
+    }
+    if (onboardIndex === 1) {
+      if (onboardPicked.scene) applyScenarioRecipe(onboardPicked.scene);
+      onboardIndex = 2;
+      renderOnboard();
+      return;
+    }
+    closeOnboarding();
+    showToast('随时可以调整声景，祝宝宝好眠');
+  }
+
+  /* ---------- 恢复默认二次确认 ---------- */
+
+  let resetArmed = false;
+  let resetArmTimer = null;
+
+  function handleResetClick() {
+    if (resetArmed) {
+      resetArmed = false;
+      if (resetArmTimer) {
+        clearTimeout(resetArmTimer);
+        resetArmTimer = null;
+      }
+      if (resetDefaultLabel) resetDefaultLabel.textContent = '恢复默认';
+      resetDefaultBtn.classList.remove('is-armed');
+      setToneWarmth('standard', true);
+      if (state.calmBoostActive) stopCalmBoost(true);
+      applyAgePreset(state.currentAgeId, true);
+      showToast('已恢复当前月龄默认配比');
+      return;
+    }
+    resetArmed = true;
+    if (resetDefaultLabel) resetDefaultLabel.textContent = '确认恢复？';
+    resetDefaultBtn.classList.add('is-armed');
+    if (resetArmTimer) clearTimeout(resetArmTimer);
+    resetArmTimer = setTimeout(function () {
+      resetArmed = false;
+      if (resetDefaultLabel) resetDefaultLabel.textContent = '恢复默认';
+      resetDefaultBtn.classList.remove('is-armed');
+    }, 3000);
+  }
+
   /* ======================== Event Listeners ======================== */
   playToggleBtn.addEventListener('click', togglePlay);
 
@@ -1273,12 +1859,7 @@
     applyScenarioRecipe(tab.dataset.scene);
   });
 
-  resetDefaultBtn.addEventListener('click', () => {
-    setToneWarmth('standard', true);
-    if (state.calmBoostActive) stopCalmBoost(true);
-    applyAgePreset(state.currentAgeId, true);
-    showToast('已恢复当前月龄默认配比');
-  });
+  resetDefaultBtn.addEventListener('click', handleResetClick);
 
   tracksGrid.addEventListener('click', e => {
     if (e.target.closest('.pad-slider')) return;
@@ -1287,6 +1868,10 @@
     const id = card.dataset.trackCard;
     const tr = state.tracks[id];
     if (!tr) return;
+    if (state.previewMode) {
+      startPreview(id);
+      return;
+    }
     tr.enabled = !tr.enabled;
     clearActiveScene();
 
@@ -1331,8 +1916,14 @@
       slider.classList.remove('is-off');
       const pad = tracksGrid.querySelector(`[data-track-card="${id}"]`);
       const toggle = tracksGrid.querySelector(`.pad-toggle[data-toggle-track="${id}"]`);
+      const stateLabel = tracksGrid.querySelector(`[data-state-label="${id}"]`);
       if (pad) pad.classList.add('enabled');
-      if (toggle) toggle.setAttribute('aria-pressed', 'true');
+      if (toggle) {
+        toggle.setAttribute('aria-pressed', 'true');
+        const track = TRACKS.find(t => t.id === id);
+        if (track) toggle.setAttribute('aria-label', track.name + '，已开启，音量 ' + pct + '%');
+      }
+      if (stateLabel) stateLabel.textContent = '开';
       renderNowPlayingSummary();
       if (state.isPlaying) audio.startTrack(id, vol);
       renderPlayState();
@@ -1366,12 +1957,99 @@
       toneWarmth: state.toneWarmth,
       mix
     });
-    state.savedPresets = state.savedPresets.slice(0, 8);
+    state.savedPresets = state.savedPresets.slice(0, MAX_PRESETS);
     persistSavedPresets();
     presetNameInput.value = '';
     presetNameInput.blur();
     renderSavedPresets();
     showToast(existed ? `已更新收藏「${name}」` : `已收藏「${name}」`);
+  }
+
+  if (keepAwakeToggle) {
+    keepAwakeToggle.addEventListener('change', e => {
+      state.keepAwake = e.target.checked;
+      persistSession();
+      syncWakeLock();
+      showToast(state.keepAwake ? '播放时屏幕将保持常亮（更耗电）' : '已允许手机自动熄屏，声音照常播放');
+    });
+  }
+
+  if (endChimeToggle) {
+    endChimeToggle.addEventListener('change', e => {
+      state.endChime = e.target.checked;
+      persistSession();
+      showToast(state.endChime ? '定时结束时将播放提示音' : '已关闭结束提示音');
+    });
+  }
+
+  if (previewModeBtn) {
+    previewModeBtn.addEventListener('click', togglePreviewMode);
+  }
+
+  if (taperToggleBtn) {
+    taperToggleBtn.addEventListener('click', () => {
+      if (state.taper.active) {
+        state.taper.active = false;
+        persistTaper();
+        renderTaper();
+        showToast('已结束阶梯减量计划');
+        return;
+      }
+      state.taper.active = true;
+      state.taper.startedAt = Date.now();
+      state.taper.baseVolume = state.masterVolume;
+      state.taper.appliedStep = -1;
+      applyTaperStep(0, true);
+      showToast('已开启阶梯减量计划，每 3 天自动降一档');
+    });
+  }
+
+  if (clearLogBtn) {
+    clearLogBtn.addEventListener('click', () => {
+      if (!state.sleepLog.length) {
+        showToast('还没有可清空的记录');
+        return;
+      }
+      state.sleepLog = [];
+      persistSleepLog();
+      renderSleepLog();
+      showToast('已清空睡眠记录');
+    });
+  }
+
+  if (exportPresetsBtn) {
+    exportPresetsBtn.addEventListener('click', exportPresets);
+  }
+
+  if (importPresetsBtn && importPresetsInput) {
+    importPresetsBtn.addEventListener('click', () => importPresetsInput.click());
+    importPresetsInput.addEventListener('change', e => {
+      const file = e.target.files && e.target.files[0];
+      if (file) importPresetsFile(file);
+      e.target.value = '';
+    });
+  }
+
+  if (miniPlayBtn) {
+    miniPlayBtn.addEventListener('click', togglePlay);
+  }
+
+  if (onboardNextBtn) {
+    onboardNextBtn.addEventListener('click', advanceOnboarding);
+  }
+
+  if (onboardSkipBtn) {
+    onboardSkipBtn.addEventListener('click', closeOnboarding);
+  }
+
+  if (onboardChoices) {
+    onboardChoices.addEventListener('click', e => {
+      const btn = e.target.closest('[data-onboard-choice]');
+      if (!btn) return;
+      if (onboardIndex === 0) onboardPicked.age = btn.dataset.onboardChoice;
+      else if (onboardIndex === 1) onboardPicked.scene = btn.dataset.onboardChoice;
+      renderOnboard();
+    });
   }
 
   savePresetBtn.addEventListener('click', submitSavePreset);
@@ -1545,6 +2223,7 @@
     syncThemeUI();
     syncWakeLock();
     syncMistHorizonLoop();
+    syncMiniPlayerVisibility();
   });
 
   nlBrightnessSlider.addEventListener('input', e => {
@@ -1617,6 +2296,8 @@
 
   /* ======================== Init ======================== */
   loadSavedPresets();
+  loadSleepLog();
+  loadTaper();
   const hadSession = restoreSession();
   if (!hadSession) {
     const hour = new Date().getHours();
@@ -1640,6 +2321,11 @@
   renderCalmBoostUI();
   renderVolumeSafety();
   renderSavedPresets();
+  renderSleepLog();
+  renderTaper();
+  syncTaperPlan();
+  if (keepAwakeToggle) keepAwakeToggle.checked = state.keepAwake;
+  if (endChimeToggle) endChimeToggle.checked = state.endChime;
   renderPlayState();
   renderTimerUI();
   updateWallClock();
@@ -1647,4 +2333,14 @@
   updateNightLightStyle();
   resizeMistCanvas();
   syncMistHorizonLoop();
+  syncMiniPlayerVisibility();
+
+  // 首次使用展示三步引导
+  let onboarded = false;
+  try {
+    onboarded = localStorage.getItem(ONBOARD_KEY) === '1';
+  } catch (e) {}
+  if (!onboarded) {
+    setTimeout(openOnboarding, 400);
+  }
 })();

@@ -48,12 +48,12 @@
           </svg>
           <span>夜灯</span>
         </button>
-        <button type="button" class="header-action" id="resetDefaultBtn">
+        <button type="button" class="header-action" id="resetDefaultBtn" aria-label="恢复当前月龄的默认声景配比">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M3 12a9 9 0 1 0 3-6.7L3 8"/>
             <path d="M3 3v5h5"/>
           </svg>
-          <span>重置</span>
+          <span id="resetDefaultLabel">恢复默认</span>
         </button>
       </div>
     </header>
@@ -66,6 +66,7 @@
           <div class="stage-main">
             <div class="timepiece">
               <div class="countdown" id="countdownDisplay" aria-live="off">45:00</div>
+              <p class="countdown-hint" id="countdownHint">剩余约 45 分钟</p>
               <p class="active-mix-line" id="nowPlayingMix">子宫心跳 · 布朗噪音 · 轻柔嘘声</p>
               <p class="fade-status" id="countdownSub">停止前 60 秒柔和渐弱</p>
             </div>
@@ -130,6 +131,23 @@
             </div>
             <input type="range" id="masterVolSlider" min="0" max="100" value="55" aria-label="主音量" />
             <p class="safety-caption" id="volumeSafetyNote">建议将手机或音箱放在距婴儿床 1 到 2 米处，音量如轻声细语。</p>
+
+            <div class="option-rows">
+              <label class="option-row" for="keepAwakeToggle">
+                <span class="option-text">
+                  <span class="option-title">播放时保持屏幕常亮</span>
+                  <span class="option-hint">关闭后手机可自动熄屏，声音照常播放并准时渐弱</span>
+                </span>
+                <input type="checkbox" id="keepAwakeToggle" class="switch-input" />
+              </label>
+              <label class="option-row" for="endChimeToggle">
+                <span class="option-text">
+                  <span class="option-title">结束提示音</span>
+                  <span class="option-hint">定时结束时播一段轻柔提示音，方便抱起宝宝</span>
+                </span>
+                <input type="checkbox" id="endChimeToggle" class="switch-input" />
+              </label>
+            </div>
           </div>
         </section>
       </div>
@@ -150,10 +168,13 @@
           <p class="age-advice" id="ageTipBanner"></p>
         </section>
 
-        <section class="mixer-section" aria-label="八轨声景">
+        <section class="mixer-section" id="mixerSection" role="tabpanel" aria-label="八轨声景">
           <div class="sec-head">
             <h2>八轨声景</h2>
-            <span class="sec-meta" id="activeTrackCount">点按开关 · 滑动调音（3 / 8）</span>
+            <div class="sec-head-tools">
+              <button type="button" class="inline-btn" id="previewModeBtn" aria-pressed="false">试听</button>
+              <span class="sec-meta" id="activeTrackCount">点按开关 · 滑动调音（3 / 8）</span>
+            </div>
           </div>
           <div class="pad-matrix" id="tracksGrid"></div>
         </section>
@@ -166,6 +187,27 @@
           <div class="scene-strip" id="sceneStrip" role="group" aria-label="常见哄睡场景配方"></div>
         </section>
 
+        <section class="log-section" aria-label="睡眠记录与减量计划">
+          <div class="sec-head">
+            <h2>睡眠记录</h2>
+            <span class="sec-meta" id="logSummaryMeta">还没有记录</span>
+          </div>
+
+          <div class="taper-card" id="taperCard">
+            <div class="taper-head">
+              <span class="taper-title">阶梯减量助手</span>
+              <button type="button" class="inline-btn" id="taperToggleBtn">开始减量</button>
+            </div>
+            <p class="taper-desc">每 3 天自动调低 10% 音量并缩短定时，约两周自然撤出对白噪音的依赖。</p>
+            <p class="taper-status" id="taperStatus">未开启</p>
+          </div>
+
+          <div class="log-list" id="sleepLogList"></div>
+          <div class="log-actions">
+            <button type="button" class="inline-btn" id="clearLogBtn">清空记录</button>
+          </div>
+        </section>
+
         <section class="saved-section" aria-label="常用收藏">
           <div class="sec-head">
             <h2>常用收藏</h2>
@@ -176,9 +218,25 @@
             <button type="button" class="save-action-btn" id="savePresetBtn">收藏</button>
           </div>
           <div class="saved-ledger" id="savedPresetsRow"></div>
+          <div class="saved-tools">
+            <button type="button" class="inline-btn" id="exportPresetsBtn">导出收藏</button>
+            <button type="button" class="inline-btn" id="importPresetsBtn">导入收藏</button>
+            <input type="file" id="importPresetsInput" accept="application/json,.json" hidden />
+          </div>
         </section>
       </div>
     </main>
+  </div>
+
+  <!-- Mobile Sticky Mini Player -->
+  <div class="mini-player" id="miniPlayer" aria-hidden="true">
+    <div class="mini-info">
+      <span class="mini-time" id="miniTime">45:00</span>
+      <span class="mini-mix" id="miniMix">尚未开启声景</span>
+    </div>
+    <button type="button" class="mini-play" id="miniPlayBtn" aria-label="开始播放">
+      <span id="miniPlayIcon" aria-hidden="true"></span>
+    </button>
   </div>
 
   <!-- Pediatric Sleep Guide Drawer (睡眠锦囊) -->
@@ -228,9 +286,24 @@
     </div>
   </div>
 
+  <!-- First-run Onboarding (首启引导) -->
+  <div class="onboard-overlay" id="onboardOverlay" role="dialog" aria-modal="true" aria-labelledby="onboardTitle" aria-hidden="true">
+    <div class="onboard-card">
+      <span class="onboard-step" id="onboardStep">1 / 3</span>
+      <h2 class="onboard-title" id="onboardTitle">宝宝多大了？</h2>
+      <p class="onboard-desc" id="onboardDesc">先选月龄，我们会配好合适的声景比例与定时。</p>
+      <div class="onboard-choices" id="onboardChoices"></div>
+      <div class="onboard-actions">
+        <button type="button" class="inline-btn" id="onboardSkipBtn">跳过</button>
+        <button type="button" class="onboard-next" id="onboardNextBtn">下一步</button>
+      </div>
+    </div>
+  </div>
+
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
   <script src="./content.js"></script>
+  <script src="./synth.js"></script>
   <script src="./audio.js"></script>
   <script src="./app.js"></script>
 </body>

@@ -70,6 +70,9 @@
 
       this.nodes = {};
       this.noiseBuffers = {};
+      this._synthBuffers = {};
+      this._sessionEndTime = null;
+      this._sessionFadeSec = 60;
 
       this._desiredMasterVolume = 0.55;
       this._desiredFadeMultiplier = 1.0;
@@ -198,6 +201,11 @@
         this.fadeGain = this.ctx.createGain();
         this.fadeGain.gain.value = this._desiredFadeMultiplier;
 
+        // 整段会话的结束淡出由音频时钟排程：页面被 iOS/Android 挂起时
+        // 采样时钟仍在推进，到点必定柔和静音。
+        this.sessionFadeGain = this.ctx.createGain();
+        this.sessionFadeGain.gain.value = 1.0;
+
         this.pauseGain = this.ctx.createGain();
         this.pauseGain.gain.value = 1.0;
 
@@ -226,6 +234,11 @@
         this.compressor.ratio.value = 4;
         this.compressor.attack.value = 0.02;
         this.compressor.release.value = 0.25;
+
+        // 结束提示音独立总线：绕过夜深柔音滤波与会话淡出，保证能叫醒大人
+        this.chimeBus = this.ctx.createGain();
+        this.chimeBus.gain.value = this._desiredMasterVolume * 0.9;
+        this.chimeBus.connect(this.compressor);
 
         this.analyser = this.ctx.createAnalyser();
         this.analyser.fftSize = 512;
@@ -262,9 +275,10 @@
         fbR.connect(delayL);
         delayL.connect(merger, 0, 0);
         delayR.connect(merger, 0, 1);
-        merger.connect(this.fadeGain);
+        merger.connect(this.sessionFadeGain);
 
         // Master bus chain
+        this.sessionFadeGain.connect(this.fadeGain);
         this.fadeGain.connect(this.pauseGain);
         this.pauseGain.connect(this.comfortLowShelf);
         this.comfortLowShelf.connect(this.comfortGain);
@@ -374,6 +388,9 @@
       this._desiredMasterVolume = clamped;
       if (!this.ctx || !this.masterGain) return;
       this._smoothParam(this.masterGain.gain, clamped * MASTER_HEADROOM, 0.06);
+      if (this.chimeBus) {
+        this._smoothParam(this.chimeBus.gain, clamped * 0.9, 0.06);
+      }
     }
 
     setFadeMultiplier(mult0to1) {
@@ -413,6 +430,7 @@
       this._playSilentUnlockPulse();
 
       this._isActive = true;
+      this._sessionEndTime = null;
       const now = this.ctx.currentTime;
       const fadeStart = typeof initialFadeMultiplier === 'number' && !Number.isNaN(initialFadeMultiplier)
         ? Math.max(0.0001, Math.min(1, initialFadeMultiplier))
@@ -459,8 +477,145 @@
       }
     }
 
+    /* ======================== 音频时钟会话时间轴 ======================== */
+
+    /**
+     * 取得离线预渲染的循环音源缓冲（首次使用时渲染并缓存）。
+     * 渲染上限 32kHz：本应用声景内容集中在 3kHz 以下，足够透明且显著省内存。
+     */
+    _getSynthBuffer(name) {
+      if (this._synthBuffers[name]) return this._synthBuffers[name];
+      const synth = (typeof window !== 'undefined' && window.XiaomianSynth) || null;
+      if (!synth || !this.ctx) return null;
+      const sr = Math.min(this.ctx.sampleRate || 44100, 32000);
+      let buf = null;
+      try {
+        if (name === 'heartbeat') {
+          const data = synth.renderHeartbeat(sr);
+          buf = this.ctx.createBuffer(1, data.length, sr);
+          buf.getChannelData(0).set(data);
+        } else if (name === 'shushEnv') {
+          const data = synth.renderShushEnvelope(sr);
+          buf = this.ctx.createBuffer(1, data.length, sr);
+          buf.getChannelData(0).set(data);
+        } else if (name === 'musicbox') {
+          const p = synth.renderMusicbox(sr);
+          buf = this.ctx.createBuffer(2, p.length, sr);
+          buf.getChannelData(0).set(p.left);
+          buf.getChannelData(1).set(p.right);
+        } else if (name === 'lullaby') {
+          const p = synth.renderLullaby(sr);
+          buf = this.ctx.createBuffer(2, p.length, sr);
+          buf.getChannelData(0).set(p.left);
+          buf.getChannelData(1).set(p.right);
+        }
+      } catch (e) {
+        buf = null;
+      }
+      if (buf) this._synthBuffers[name] = buf;
+      return buf;
+    }
+
+    /**
+     * 用音频时钟排程整段会话的结束。
+     * durationSec <= 0 表示持续播放（不排程结束）。
+     * 淡出与静音都写在采样时钟上，即使页面被系统挂起也必定准时发生。
+     */
+    startSession(durationSec, fadeSec) {
+      if (!this.ctx || !this.sessionFadeGain) return;
+      const dur = Math.max(0, Number(durationSec) || 0);
+      const fade = Math.max(0.5, Number(fadeSec) || 60);
+      this._sessionFadeSec = fade;
+      const now = this.ctx.currentTime;
+      const g = this.sessionFadeGain.gain;
+
+      g.cancelScheduledValues(now);
+      if (dur <= 0) {
+        this._sessionEndTime = null;
+        g.setValueAtTime(1, now);
+        return;
+      }
+
+      const end = now + dur;
+      this._sessionEndTime = end;
+      const fadeStart = Math.max(now, end - fade);
+      g.setValueAtTime(1, fadeStart);
+      g.linearRampToValueAtTime(0.0001, end);
+      this._scheduleSessionStops(end);
+    }
+
+    /** 续期 / 改时长后重排会话结束时间 */
+    updateSession(durationSec, fadeSec) {
+      this.startSession(durationSec, fadeSec);
+    }
+
+    /** 取消会话结束排程（例如手动暂停） */
+    cancelSession() {
+      this._sessionEndTime = null;
+      if (!this.ctx || !this.sessionFadeGain) return;
+      const now = this.ctx.currentTime;
+      const g = this.sessionFadeGain.gain;
+      const current = g.value;
+      g.cancelScheduledValues(now);
+      g.setValueAtTime(current, now);
+      g.linearRampToValueAtTime(1, now + 0.15);
+    }
+
+    /** 剩余秒数；持续播放返回 null */
+    getSessionRemaining() {
+      if (!this.ctx || this._sessionEndTime === null || this._sessionEndTime === undefined) return null;
+      return Math.max(0, this._sessionEndTime - this.ctx.currentTime);
+    }
+
+    isSessionEnded() {
+      const remain = this.getSessionRemaining();
+      return remain !== null && remain <= 0;
+    }
+
+    /** 到点时在音频时钟上硬停止所有循环音源，彻底释放解码与算力 */
+    _scheduleSessionStops(endTime) {
+      if (!this.ctx) return;
+      const ids = Object.keys(this.nodes);
+      const when = Math.max(endTime, this.ctx.currentTime);
+      for (let i = 0; i < ids.length; i++) {
+        const entry = this.nodes[ids[i]];
+        if (!entry || !entry.loopSources) continue;
+        for (let j = 0; j < entry.loopSources.length; j++) {
+          try {
+            entry.loopSources[j].stop(when);
+          } catch (e) {}
+        }
+      }
+    }
+
+    /**
+     * 结束提示音：写在音频时钟上，即使页面被挂起也能准时响起。
+     * delaySec 为从现在起的延迟秒数。
+     */
+    scheduleEndChime(delaySec) {
+      if (!this.ctx || !this.chimeBus) return;
+      const delay = Math.max(0, Number(delaySec) || 0);
+      const base = this.ctx.currentTime + delay + 0.05;
+      const notes = [523.25, 659.25, 783.99];
+      for (let i = 0; i < notes.length; i++) {
+        const t = base + i * 0.3;
+        const osc = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(notes[i], t);
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.linearRampToValueAtTime(0.16, t + 0.04);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + 1.4);
+        osc.connect(g);
+        g.connect(this.chimeBus);
+        osc.start(t);
+        osc.stop(t + 1.5);
+      }
+    }
+
     stopAllGentle() {
       this._isActive = false;
+      this.cancelSession();
       this._stopSilentKeepAlive();
       if (!this.ctx) return;
 
@@ -485,10 +640,13 @@
     }
 
     /* Hardware-clock lookahead scheduler for steady rhythms and melodies even in background tabs */
-    _createLookahead(stepFn) {
+    _createLookahead(stepFn, options) {
+      const opts = options || {};
+      // horizonSec 决定一次预排多远：预排越远，页面被挂起后可继续演奏的时间越长
+      const LOOKAHEAD_SEC = typeof opts.horizonSec === 'number' ? opts.horizonSec : 0.42;
+      const tickMs = typeof opts.tickMs === 'number' ? opts.tickMs : 120;
       let nextTime = this.ctx.currentTime + 0.04;
       let active = true;
-      const LOOKAHEAD_SEC = 0.42;
 
       const tick = () => {
         if (!active || !this.ctx) return;
@@ -503,7 +661,7 @@
       };
 
       tick();
-      const iv = setInterval(tick, 120);
+      const iv = setInterval(tick, tickMs);
       return () => {
         active = false;
         clearInterval(iv);
@@ -528,10 +686,12 @@
 
       const trackGain = this.ctx.createGain();
       trackGain.gain.setValueAtTime(0.0001, this.ctx.currentTime);
-      trackGain.connect(this.fadeGain);
+      trackGain.connect(this.sessionFadeGain || this.fadeGain);
 
       let scale = 0.6;
       const cleanup = [];
+      // 长时间运行的循环音源：会话结束时需要在音频时钟上被硬停止
+      const loopSources = [];
 
       if (id === 'brown') {
         scale = 0.65;
@@ -595,6 +755,7 @@
         });
 
         // Soft stereo raindrop plinks via lookahead clock
+        // 预排 45 秒：页面被挂起后雨滴仍可继续
         const stopDrops = this._createLookahead((when) => {
           if (Math.random() <= 0.45) {
             const osc = this.ctx.createOscillator();
@@ -623,7 +784,7 @@
             osc.stop(when + 0.09);
           }
           return 0.24 + Math.random() * 0.22;
-        });
+        }, { horizonSec: 45, tickMs: 2000 });
         cleanup.push(stopDrops);
       } else if (id === 'ocean') {
         scale = 0.62;
@@ -726,45 +887,21 @@
           } catch (e) {}
         });
 
-        // Organic ~68 BPM lub-dub heartbeat with gentle respiratory rhythm & warm 2nd harmonic
-        let beatCount = 0;
-        const stopBeat = this._createLookahead((when) => {
-          const makeThump = (offset, freq, peak) => {
-            const t0 = when + offset;
-            const osc = this.ctx.createOscillator();
-            const harm = this.ctx.createOscillator();
-            const harmG = this.ctx.createGain();
-            const g = this.ctx.createGain();
-
-            osc.type = 'sine';
-            osc.frequency.setValueAtTime(freq, t0);
-            osc.frequency.exponentialRampToValueAtTime(34, t0 + 0.18);
-
-            harm.type = 'sine';
-            harm.frequency.setValueAtTime(freq * 2, t0);
-            harm.frequency.exponentialRampToValueAtTime(68, t0 + 0.15);
-            harmG.gain.value = 0.15;
-
-            g.gain.setValueAtTime(0.0001, t0);
-            g.gain.linearRampToValueAtTime(peak, t0 + 0.032);
-            g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.24);
-
-            osc.connect(g);
-            harm.connect(harmG);
-            harmG.connect(g);
-            g.connect(trackGain);
-
-            osc.start(t0);
-            harm.start(t0);
-            osc.stop(t0 + 0.26);
-            harm.stop(t0 + 0.22);
-          };
-          makeThump(0.0, 68, 0.72);
-          makeThump(0.24, 56, 0.45);
-          beatCount++;
-          return 0.882 * (1 + 0.015 * Math.sin(beatCount * 0.55));
-        });
-        cleanup.push(stopBeat);
+        // 68 BPM 心脏搏动：离线预渲染的循环缓冲，完全脱离 JS 定时器，
+        // 息屏 / 切后台时心跳依然稳定推进。
+        const beat = this.ctx.createBufferSource();
+        beat.buffer = this._getSynthBuffer('heartbeat');
+        if (beat.buffer) {
+          beat.loop = true;
+          beat.connect(trackGain);
+          beat.start();
+          loopSources.push(beat);
+          cleanup.push(() => {
+            try {
+              beat.stop();
+            } catch (e) {}
+          });
+        }
       } else if (id === 'shush') {
         scale = 0.48;
         const src = this.ctx.createBufferSource();
@@ -789,172 +926,64 @@
           } catch (e) {}
         });
 
-        const stopShush = this._createLookahead((when) => {
-          const peak = 0.52 + (Math.random() * 2 - 1) * 0.03;
-          envGain.gain.setValueAtTime(0.001, when);
-          envGain.gain.linearRampToValueAtTime(peak, when + 0.26);
-          envGain.gain.exponentialRampToValueAtTime(0.001, when + 0.98);
-          return 1.52 + (Math.random() * 2 - 1) * 0.06;
-        });
-        cleanup.push(stopShush);
+        // 呼吸包络改由预渲染循环缓冲驱动增益节点，避免 JS 被挂起时呼吸中断
+        const envSrc = this.ctx.createBufferSource();
+        envSrc.buffer = this._getSynthBuffer('shushEnv');
+        if (envSrc.buffer) {
+          envSrc.loop = true;
+          envSrc.connect(envGain.gain);
+          envSrc.start();
+          loopSources.push(envSrc);
+          cleanup.push(() => {
+            try {
+              envSrc.stop();
+            } catch (e) {}
+          });
+        }
       } else if (id === 'musicbox') {
         scale = 0.46;
         if (this.ambienceSend) {
           trackGain.connect(this.ambienceSend);
         }
 
-        const notes = [
-          523.25, 523.25, 783.99, 783.99, 880.00, 880.00, 783.99, 0,
-          698.46, 698.46, 659.25, 659.25, 587.33, 587.33, 523.25, 0,
-          783.99, 783.99, 698.46, 698.46, 659.25, 659.25, 587.33, 0,
-          783.99, 783.99, 698.46, 698.46, 659.25, 659.25, 587.33, 0
-        ];
-        let step = 0;
-
-        const stopMusic = this._createLookahead((when) => {
-          const noteIndex = step % notes.length;
-          const freq = notes[noteIndex];
-          step++;
-
-          if (freq > 0) {
-            // +-6ms micro-timing humanization + gentle phrase velocity breathing
-            const microOffset = (Math.random() * 2 - 1) * 0.006;
-            const t0 = Math.max(this.ctx.currentTime + 0.004, when + microOffset);
-            const phraseBreath = 0.91 + 0.09 * Math.sin((noteIndex / 8) * Math.PI);
-            const touchJitter = 1 + (Math.random() * 2 - 1) * 0.055;
-            const velocity = Math.max(0.76, Math.min(1.08, phraseBreath * touchJitter));
-
-            const osc1 = this.ctx.createOscillator();
-            const osc2 = this.ctx.createOscillator();
-            const g = this.ctx.createGain();
-            const g2 = this.ctx.createGain();
-            const lp = this.ctx.createBiquadFilter();
-
-            lp.type = 'lowpass';
-            lp.frequency.setValueAtTime(2450 + velocity * 550, t0);
-            lp.frequency.exponentialRampToValueAtTime(1250, t0 + 1.4);
-
-            osc1.type = 'sine';
-            osc1.frequency.setValueAtTime(freq, t0);
-            osc2.type = 'triangle';
-            osc2.frequency.setValueAtTime(freq * 2, t0);
-
-            g2.gain.value = 0.115 * velocity;
-
-            const peakGain = 0.43 * velocity;
-            g.gain.setValueAtTime(0.0001, t0);
-            g.gain.linearRampToValueAtTime(peakGain, t0 + 0.017);
-            g.gain.exponentialRampToValueAtTime(0.0001, t0 + 1.62);
-
-            osc1.connect(lp);
-            osc2.connect(g2);
-            g2.connect(lp);
-            lp.connect(g);
-
-            if (this.ctx.createStereoPanner) {
-              const pan = this.ctx.createStereoPanner();
-              const normPitch = Math.max(-1, Math.min(1, (freq - 680) / 280));
-              pan.pan.setValueAtTime(normPitch * 0.18, t0);
-              g.connect(pan);
-              pan.connect(trackGain);
-            } else {
-              g.connect(trackGain);
-            }
-
-            osc1.start(t0);
-            osc2.start(t0);
-            osc1.stop(t0 + 1.7);
-            osc2.stop(t0 + 1.7);
-          }
-
-          // Subtle phrase rubato around 0.94s per beat
-          const rubato = 1 + 0.016 * Math.sin(step * 0.42);
-          return 0.94 * rubato;
-        });
-        cleanup.push(stopMusic);
+        // 慢速八音盒：整段乐句离线渲染成循环缓冲，页面挂起也不断奏
+        const src = this.ctx.createBufferSource();
+        src.buffer = this._getSynthBuffer('musicbox');
+        if (src.buffer) {
+          src.loop = true;
+          src.connect(trackGain);
+          src.start();
+          loopSources.push(src);
+          cleanup.push(() => {
+            try {
+              src.stop();
+            } catch (e) {}
+          });
+        }
       } else if (id === 'lullaby') {
         scale = 0.50;
         if (this.ambienceSend) {
           trackGain.connect(this.ambienceSend);
         }
 
-        const melody = [
-          { f: 329.63, b: 0.5 }, { f: 329.63, b: 0.5 }, { f: 392.00, b: 1.5 }, { f: 329.63, b: 0.5 },
-          { f: 329.63, b: 1.0 }, { f: 392.00, b: 1.5 }, { f: 0, b: 0.5 },
-          { f: 329.63, b: 0.5 }, { f: 392.00, b: 0.5 }, { f: 523.25, b: 1.0 }, { f: 493.88, b: 1.0 },
-          { f: 440.00, b: 1.0 }, { f: 440.00, b: 1.0 }, { f: 392.00, b: 1.5 }, { f: 0, b: 0.5 },
-          { f: 293.66, b: 0.5 }, { f: 329.63, b: 0.5 }, { f: 349.23, b: 1.0 }, { f: 293.66, b: 1.0 },
-          { f: 293.66, b: 0.5 }, { f: 329.63, b: 0.5 }, { f: 349.23, b: 1.5 }, { f: 0, b: 0.5 },
-          { f: 293.66, b: 0.5 }, { f: 349.23, b: 0.5 }, { f: 493.88, b: 0.5 }, { f: 440.00, b: 0.5 },
-          { f: 392.00, b: 1.0 }, { f: 493.88, b: 1.0 }, { f: 523.25, b: 2.0 }, { f: 0, b: 1.0 }
-        ];
-        let idx = 0;
-
-        const stopLullaby = this._createLookahead((when) => {
-          const phrasePos = idx % melody.length;
-          const item = melody[phrasePos];
-          idx++;
-
-          if (item.f > 0) {
-            // +-6ms micro-timing humanization + tender dynamic contour
-            const microOffset = (Math.random() * 2 - 1) * 0.006;
-            const t0 = Math.max(this.ctx.currentTime + 0.004, when + microOffset);
-            const phraseContour = 0.90 + 0.10 * Math.sin((phrasePos / melody.length) * Math.PI * 2);
-            const weightAccent = item.b >= 1.0 ? 1.04 : 0.94;
-            const touchJitter = 1 + (Math.random() * 2 - 1) * 0.045;
-            const velocity = Math.max(0.76, Math.min(1.08, phraseContour * weightAccent * touchJitter));
-
-            const osc = this.ctx.createOscillator();
-            const sub = this.ctx.createOscillator();
-            const lp = this.ctx.createBiquadFilter();
-            const g = this.ctx.createGain();
-            const subG = this.ctx.createGain();
-
-            osc.type = 'triangle';
-            osc.frequency.setValueAtTime(item.f, t0);
-            sub.type = 'sine';
-            sub.frequency.setValueAtTime(item.f * 0.5, t0);
-            subG.gain.value = 0.28;
-
-            lp.type = 'lowpass';
-            lp.frequency.setValueAtTime(920 + velocity * 190, t0);
-            lp.frequency.exponentialRampToValueAtTime(390, t0 + 1.85);
-
-            const sustainDecay = Math.min(2.45, 1.75 + item.b * 0.35);
-            const peakGain = 0.41 * velocity;
-            g.gain.setValueAtTime(0.0001, t0);
-            g.gain.linearRampToValueAtTime(peakGain, t0 + 0.052);
-            g.gain.exponentialRampToValueAtTime(0.0001, t0 + sustainDecay);
-
-            osc.connect(lp);
-            sub.connect(subG);
-            subG.connect(lp);
-            lp.connect(g);
-
-            if (this.ctx.createStereoPanner) {
-              const pan = this.ctx.createStereoPanner();
-              const normPitch = Math.max(-1, Math.min(1, (item.f - 392) / 160));
-              pan.pan.setValueAtTime(normPitch * 0.14, t0);
-              g.connect(pan);
-              pan.connect(trackGain);
-            } else {
-              g.connect(trackGain);
-            }
-
-            osc.start(t0);
-            sub.start(t0);
-            osc.stop(t0 + sustainDecay + 0.1);
-            sub.stop(t0 + sustainDecay + 0.1);
-          }
-
-          const rubato = 1 + 0.018 * Math.sin(idx * 0.36);
-          return item.b * 0.96 * rubato;
-        });
-        cleanup.push(stopLullaby);
+        // 柔音勃拉姆斯摇篮曲：整段乐句离线渲染成循环缓冲
+        const src = this.ctx.createBufferSource();
+        src.buffer = this._getSynthBuffer('lullaby');
+        if (src.buffer) {
+          src.loop = true;
+          src.connect(trackGain);
+          src.start();
+          loopSources.push(src);
+          cleanup.push(() => {
+            try {
+              src.stop();
+            } catch (e) {}
+          });
+        }
       }
 
       this._smoothParam(trackGain.gain, clampedVol * scale, 0.22);
-      this.nodes[id] = { gain: trackGain, scale, cleanup };
+      this.nodes[id] = { gain: trackGain, scale, cleanup, loopSources };
     }
 
     stopTrack(id) {

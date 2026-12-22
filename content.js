@@ -179,7 +179,21 @@
     }
   ];
 
+  /**
+   * 阶梯减量计划：按「睡眠锦囊」里给出的撤出方法执行，
+   * 每 3 天下调一档音量并缩短定时，约两周完成自然过渡。
+   */
+  const TAPER_STEPS = [
+    { days: 0, volumeFactor: 1.00, minutes: 45, label: '第 1 步 · 原音量 · 45 分钟' },
+    { days: 3, volumeFactor: 0.90, minutes: 30, label: '第 2 步 · 音量 -10% · 30 分钟' },
+    { days: 6, volumeFactor: 0.80, minutes: 30, label: '第 3 步 · 音量 -20% · 30 分钟' },
+    { days: 9, volumeFactor: 0.70, minutes: 15, label: '第 4 步 · 音量 -30% · 15 分钟' },
+    { days: 12, volumeFactor: 0.60, minutes: 15, label: '第 5 步 · 音量 -40% · 15 分钟' },
+    { days: 15, volumeFactor: 0.50, minutes: 15, label: '第 6 步 · 音量 -50% · 15 分钟' }
+  ];
+
   window.XiaomianContent = {
+    TAPER_STEPS: TAPER_STEPS,
     AGE_PRESETS: AGE_PRESETS,
     TRACKS: TRACKS,
     SCENE_RECIPES: SCENE_RECIPES,
