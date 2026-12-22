@@ -1099,11 +1099,11 @@
     let colA;
     let colB;
     if (isDusk) {
-      colA = isWarm ? 'rgba(154, 174, 136, 0.095)' : 'rgba(116, 180, 162, 0.085)';
-      colB = isWarm ? 'rgba(130, 172, 146, 0.14)' : 'rgba(116, 180, 162, 0.13)';
+      colA = isWarm ? 'rgba(230, 186, 116, 0.13)' : 'rgba(196, 224, 214, 0.09)';
+      colB = isWarm ? 'rgba(230, 186, 116, 0.20)' : 'rgba(230, 186, 116, 0.14)';
     } else {
-      colA = isWarm ? 'rgba(72, 92, 66, 0.078)' : 'rgba(33, 82, 70, 0.065)';
-      colB = isWarm ? 'rgba(46, 84, 68, 0.112)' : 'rgba(33, 82, 70, 0.095)';
+      colA = isWarm ? 'rgba(238, 198, 132, 0.15)' : 'rgba(248, 245, 239, 0.10)';
+      colB = isWarm ? 'rgba(238, 198, 132, 0.22)' : 'rgba(230, 186, 116, 0.16)';
     }
 
     const calmLift = state.calmBoostActive ? state.calmBoostLevel * 4.5 : 0;
