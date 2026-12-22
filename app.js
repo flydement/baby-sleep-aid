@@ -28,6 +28,7 @@
   /* ======================== Audio Engine Resolution ======================== */
   const AudioEngineClass = window.XiaomianAudio && window.XiaomianAudio.BabyAudioEngine;
   const audio = AudioEngineClass ? new AudioEngineClass() : {
+    unlock: () => Promise.resolve(),
     ensureContext: () => Promise.resolve(),
     setMasterVolume: () => {},
     setFadeMultiplier: () => {},
@@ -304,12 +305,35 @@
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') {
       syncWakeLock();
-      if (state.isPlaying && typeof audio.ensureContext === 'function') {
-        audio.ensureContext().catch(() => {});
+      if (state.nightLightOpen) updateWallClock();
+      if (state.isPlaying) {
+        if (typeof audio.unlock === 'function') {
+          audio.unlock().catch(() => {});
+        } else if (typeof audio.ensureContext === 'function') {
+          audio.ensureContext().catch(() => {});
+        }
       }
     }
     syncMistHorizonLoop();
   });
+
+  // Handle iOS Safari bfcache restoration (back/forward navigation)
+  window.addEventListener('pageshow', (e) => {
+    if (e.persisted && state.isPlaying && typeof audio.unlock === 'function') {
+      audio.unlock().catch(() => {});
+    }
+  });
+
+  // One-time passive unlock on first touch/click so iOS Safari/WeChat activates playback audio session early
+  const iosGestureUnlock = () => {
+    if (typeof audio.unlock === 'function') {
+      audio.unlock().catch(() => {});
+    }
+    window.removeEventListener('touchstart', iosGestureUnlock);
+    window.removeEventListener('touchend', iosGestureUnlock);
+  };
+  window.addEventListener('touchstart', iosGestureUnlock, { passive: true, once: true });
+  window.addEventListener('touchend', iosGestureUnlock, { passive: true, once: true });
 
   function syncMediaSession() {
     if (!('mediaSession' in navigator)) return;
@@ -1394,12 +1418,27 @@
   });
 
   /* ======================== Night Light, Wall Clock & Hold-to-Unlock ======================== */
+  let nlWallClockInterval = null;
+
   function updateWallClock() {
     if (!nlWallClock) return;
     const now = new Date();
     const hh = String(now.getHours()).padStart(2, '0');
     const mm = String(now.getMinutes()).padStart(2, '0');
     nlWallClock.innerHTML = `当前 ${hh}<span class="time-colon">:</span>${mm}`;
+  }
+
+  function startWallClockLoop() {
+    stopWallClockLoop();
+    updateWallClock();
+    nlWallClockInterval = setInterval(updateWallClock, 15000);
+  }
+
+  function stopWallClockLoop() {
+    if (nlWallClockInterval) {
+      clearInterval(nlWallClockInterval);
+      nlWallClockInterval = null;
+    }
   }
 
   let nlExtendArmed = false;
@@ -1476,6 +1515,7 @@
 
   function closeNightLight() {
     cancelUnlockHold();
+    stopWallClockLoop();
     resetNlExtendArm();
     resetNlPlayArm();
     state.nightLightOpen = false;
@@ -1493,7 +1533,7 @@
   openNightLightBtn.addEventListener('click', () => {
     hideToast();
     state.nightLightOpen = true;
-    updateWallClock();
+    startWallClockLoop();
     resetNlExtendArm();
     resetNlPlayArm();
     nightLightOverlay.classList.add('open');

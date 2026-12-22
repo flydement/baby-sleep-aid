@@ -16,6 +16,45 @@
   const WARMTH_CUTOFF_STANDARD = 16000;
   const WARMTH_CUTOFF_DEEP = 960;
 
+  // Build a genuine 0.25s 8kHz mono 8-bit silent PCM WAV Blob URL so iOS WebKit
+  // always sees duration > 0 and keeps AVAudioSession in "playback" mode even with side mute switch on.
+  function createSilentWavUrl() {
+    try {
+      const sampleRate = 8000;
+      const numSamples = 2000; // 0.25s
+      const buffer = new ArrayBuffer(44 + numSamples);
+      const view = new DataView(buffer);
+      const writeStr = (offset, str) => {
+        for (let i = 0; i < str.length; i++) view.setUint8(offset + i, str.charCodeAt(i));
+      };
+      writeStr(0, 'RIFF');
+      view.setUint32(4, 36 + numSamples, true);
+      writeStr(8, 'WAVE');
+      writeStr(12, 'fmt ');
+      view.setUint32(16, 16, true);
+      view.setUint16(20, 1, true); // PCM
+      view.setUint16(22, 1, true); // mono
+      view.setUint32(24, sampleRate, true);
+      view.setUint32(28, sampleRate, true);
+      view.setUint16(32, 1, true);
+      view.setUint16(34, 8, true); // 8-bit unsigned
+      writeStr(36, 'data');
+      view.setUint32(40, numSamples, true);
+      const bytes = new Uint8Array(buffer);
+      for (let i = 44; i < bytes.length; i++) bytes[i] = 128; // silence midpoint
+      if (typeof Blob !== 'undefined' && typeof URL !== 'undefined' && URL.createObjectURL) {
+        return URL.createObjectURL(new Blob([buffer], { type: 'audio/wav' }));
+      }
+    } catch (e) {}
+    return 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=';
+  }
+
+  function isIOSLike() {
+    if (typeof navigator === 'undefined') return false;
+    const ua = navigator.userAgent || '';
+    return /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  }
+
   class BabyAudioEngine {
     constructor() {
       this.ctx = null;
@@ -37,32 +76,124 @@
       this._toneWarmthMode = 'standard';
       this._calmBoost = 0;
       this._isActive = false;
+      this._silentEl = null;
+      this._unlocked = false;
 
       this._freqData = null;
       this._smoothedEnergy = 0;
       this._smoothedBars = [];
     }
 
+    _setPlaybackAudioSession() {
+      try {
+        if (typeof navigator !== 'undefined' && navigator.audioSession && 'type' in navigator.audioSession) {
+          if (navigator.audioSession.type !== 'playback') {
+            navigator.audioSession.type = 'playback';
+          }
+        }
+      } catch (e) {}
+    }
+
+    _ensureSilentKeepAlive() {
+      if (this._silentEl || typeof document === 'undefined') return this._silentEl;
+      try {
+        const el = document.createElement('audio');
+        el.src = createSilentWavUrl();
+        el.loop = true;
+        el.preload = 'auto';
+        el.playsInline = true;
+        el.setAttribute('playsinline', '');
+        el.setAttribute('webkit-playsinline', '');
+        el.muted = false;
+        el.volume = 0.01;
+        this._silentEl = el;
+      } catch (e) {}
+      return this._silentEl;
+    }
+
+    _startSilentKeepAlive() {
+      this._setPlaybackAudioSession();
+      const el = this._ensureSilentKeepAlive();
+      if (!el) return;
+      try {
+        const p = el.play();
+        if (p && typeof p.catch === 'function') {
+          p.catch(() => {});
+        }
+      } catch (e) {}
+    }
+
+    _stopSilentKeepAlive() {
+      if (!this._silentEl) return;
+      try {
+        this._silentEl.pause();
+      } catch (e) {}
+    }
+
+    _playSilentUnlockPulse() {
+      if (!this.ctx) return;
+      try {
+        const buf = this.ctx.createBuffer(1, 1, Math.max(8000, this.ctx.sampleRate || 22050));
+        const src = this.ctx.createBufferSource();
+        src.buffer = buf;
+        src.connect(this.ctx.destination);
+        if (typeof src.start === 'function') {
+          src.start(0);
+        } else if (typeof src.noteOn === 'function') {
+          src.noteOn(0);
+        }
+        this._unlocked = true;
+      } catch (e) {}
+    }
+
+    /* Call synchronously inside touchstart/touchend/click user gestures on iOS */
+    unlock() {
+      this._setPlaybackAudioSession();
+      const p = this.ensureContext();
+      this._playSilentUnlockPulse();
+      if (this._isActive) {
+        this._startSilentKeepAlive();
+      }
+      return p;
+    }
+
     _smoothParam(param, target, timeConstant) {
       if (!this.ctx || !param) return;
       const now = this.ctx.currentTime;
-      if (typeof param.cancelAndHoldAtTime === 'function') {
-        param.cancelAndHoldAtTime(now);
-      } else {
-        const current = param.value;
-        param.cancelScheduledValues(now);
-        param.setValueAtTime(current, now);
+      try {
+        if (typeof param.cancelAndHoldAtTime === 'function') {
+          param.cancelAndHoldAtTime(now);
+        } else {
+          const current = param.value;
+          param.cancelScheduledValues(now);
+          param.setValueAtTime(current, now);
+        }
+      } catch (e) {
+        try {
+          param.cancelScheduledValues(now);
+          param.setValueAtTime(param.value, now);
+        } catch (err) {}
       }
       param.setTargetAtTime(target, now, timeConstant);
     }
 
     ensureContext() {
+      this._setPlaybackAudioSession();
       if (!this.ctx) {
         const AudioCtx = window.AudioContext || window.webkitAudioContext;
         if (!AudioCtx) {
           return Promise.reject(new Error('Web Audio API is not supported in this browser.'));
         }
         this.ctx = new AudioCtx();
+
+        // Recover gracefully from iOS 'interrupted' state (calls, Siri, lock screen)
+        if (typeof this.ctx.addEventListener === 'function') {
+          this.ctx.addEventListener('statechange', () => {
+            if (this._isActive && this.ctx && (this.ctx.state === 'suspended' || this.ctx.state === 'interrupted')) {
+              this.ctx.resume().catch(() => {});
+            }
+          });
+        }
 
         this.fadeGain = this.ctx.createGain();
         this.fadeGain.gain.value = this._desiredFadeMultiplier;
@@ -145,7 +276,12 @@
       }
 
       if (this.ctx.state !== 'running') {
-        return this.ctx.resume().then(() => {});
+        try {
+          const res = this.ctx.resume();
+          if (res && typeof res.then === 'function') {
+            return res.then(() => {}).catch(() => {});
+          }
+        } catch (e) {}
       }
       return Promise.resolve();
     }
@@ -270,8 +406,11 @@
     }
 
     async startAllEnabled(tracksMap, masterVolume, playSessionCheck, initialFadeMultiplier = 1.0) {
-      await this.ensureContext();
-      if (typeof playSessionCheck === 'function' && !playSessionCheck()) return;
+      // Perform all iOS unlock steps synchronously BEFORE any await
+      this._setPlaybackAudioSession();
+      this._startSilentKeepAlive();
+      const resumePromise = this.ensureContext();
+      this._playSilentUnlockPulse();
 
       this._isActive = true;
       const now = this.ctx.currentTime;
@@ -305,10 +444,24 @@
           this.stopTrack(id);
         }
       }
+
+      await resumePromise;
+      if (typeof playSessionCheck === 'function' && !playSessionCheck()) return;
+
+      // Double-check on iOS that context actually entered 'running'
+      if (this.ctx && this.ctx.state !== 'running') {
+        try {
+          await this.ctx.resume();
+        } catch (e) {}
+      }
+      if (isIOSLike()) {
+        this._startSilentKeepAlive();
+      }
     }
 
     stopAllGentle() {
       this._isActive = false;
+      this._stopSilentKeepAlive();
       if (!this.ctx) return;
 
       if (this.pauseGain) {
