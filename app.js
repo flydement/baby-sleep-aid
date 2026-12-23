@@ -6,6 +6,7 @@
   const PAUSE_SVG = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="7" y="5.5" width="3.4" height="13" rx="1"/><rect x="13.6" y="5.5" width="3.4" height="13" rx="1"/></svg>';
   const SUN_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2.2M12 19.8V22M4.93 4.93l1.55 1.55M17.52 17.52l1.55 1.55M2 12h2.2M19.8 12H22M4.93 19.07l1.55-1.55M17.52 6.48l1.55-1.55"/></svg>';
   const DUSK_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v2M5.6 5.6l1.4 1.4M18.4 5.6 17 7M3 14h18M7 14a5 5 0 0 1 10 0"/><path d="M5 18h14"/></svg>';
+  const EMPTY_MOON_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 13.5A8.5 8.5 0 0 1 10.5 4 7 7 0 1 0 20 13.5Z"/><path d="M17.5 4.2h.01M19.5 7h.01"/></svg>';
 
   const TRACK_ICONS = {
     womb: '<svg class="pad-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h4l2-5 4 10 2.5-5H21"/></svg>',
@@ -168,6 +169,10 @@
   const taperCard = document.getElementById('taperCard');
   const clearLogBtn = document.getElementById('clearLogBtn');
   const toggleLogListBtn = document.getElementById('toggleLogListBtn');
+  const exportLogBtn = document.getElementById('exportLogBtn');
+  const sleepStats = document.getElementById('sleepStats');
+  const sleepChart = document.getElementById('sleepChart');
+  const sleepRateMeta = document.getElementById('sleepRateMeta');
   const sleepFeedback = document.getElementById('sleepFeedback');
   const exportPresetsBtn = document.getElementById('exportPresetsBtn');
   const importPresetsBtn = document.getElementById('importPresetsBtn');
@@ -859,7 +864,11 @@
   function renderSavedPresets() {
     if (!state.savedPresets.length) {
       savedPresetsRow.classList.add('empty');
-      savedPresetsRow.innerHTML = '<p class="saved-empty">暂无收藏，输入名称后点收藏即可随时调用。</p>';
+      savedPresetsRow.innerHTML =
+        '<div class="empty-note saved-empty">' +
+          '<span class="empty-note-icon">' + EMPTY_MOON_SVG + '</span>' +
+          '<p>还没有收藏。调好一组声景后输入名字保存，下次一键就能用。</p>' +
+        '</div>';
       return;
     }
     savedPresetsRow.classList.remove('empty');
@@ -1413,6 +1422,58 @@
     } catch (e) {}
   }
 
+  function csvCell(value) {
+    const s = value === null || value === undefined ? '' : String(value);
+    return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+  }
+
+  function exportSleepLogCsv() {
+    if (!state.sleepLog.length) {
+      showToast('还没有可导出的睡眠记录');
+      return;
+    }
+    const header = ['日期', '时间', '月龄', '声景/场景', '计划时长(分)', '实际时长(分)', '播放方式', '是否完整结束', '入睡反馈'];
+    const lines = [header.map(csvCell).join(',')];
+
+    state.sleepLog.forEach(e => {
+      const d = new Date(e.ts);
+      if (Number.isNaN(d.getTime())) return;
+      const dateStr = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+      const timeStr = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+      const age = AGE_PRESETS.find(p => p.id === e.ageId);
+      const feedback = e.sleepSuccess === true ? '已入睡' : (e.sleepSuccess === false ? '未入睡' : '未反馈');
+      const row = [
+        dateStr,
+        timeStr,
+        age ? age.range : '',
+        e.sceneName || '',
+        e.continuous ? '持续' : (e.minutes || 0),
+        e.usedMinutes || 0,
+        e.continuous ? '持续播放' : '定时播放',
+        e.completed ? '是' : '否（提前停止）',
+        feedback
+      ];
+      lines.push(row.map(csvCell).join(','));
+    });
+
+    try {
+      const blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      const d = new Date();
+      const stamp = d.getFullYear() + String(d.getMonth() + 1).padStart(2, '0') + String(d.getDate()).padStart(2, '0');
+      a.href = url;
+      a.download = 'xiaomian-sleep-log-' + stamp + '.csv';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 2000);
+      showToast('已导出 ' + state.sleepLog.length + ' 条睡眠记录');
+    } catch (err) {
+      showToast('导出失败，请稍后再试');
+    }
+  }
+
   /** 记下这次用了哪种声景、播了多久；是否入睡由用户稍后反馈。 */
   function recordSleepSession(completed) {
     const elapsedSec = state.sessionStartedAt ? (Date.now() - state.sessionStartedAt) / 1000 : 0;
@@ -1450,10 +1511,77 @@
     return entry;
   }
 
+  function renderSleepStats() {
+    if (!sleepStats || !sleepChart) return;
+    if (!state.sleepLog.length) {
+      sleepStats.hidden = true;
+      sleepChart.innerHTML = '';
+      return;
+    }
+
+    const dayMs = 24 * 3600 * 1000;
+    const today0 = new Date();
+    today0.setHours(0, 0, 0, 0);
+    const todayStart = today0.getTime();
+    const buckets = [];
+    for (let i = 6; i >= 0; i--) {
+      const start = todayStart - i * dayMs;
+      buckets.push({ start, minutes: 0, count: 0 });
+    }
+
+    state.sleepLog.forEach(e => {
+      const d = new Date(e.ts);
+      if (Number.isNaN(d.getTime())) return;
+      d.setHours(0, 0, 0, 0);
+      const diffDays = Math.round((todayStart - d.getTime()) / dayMs);
+      if (diffDays < 0 || diffDays > 6) return;
+      const bucket = buckets[6 - diffDays];
+      bucket.minutes += Number(e.usedMinutes) || 0;
+      bucket.count += 1;
+    });
+
+    const maxMin = Math.max(20, ...buckets.map(b => b.minutes));
+    const dowNames = ['日', '一', '二', '三', '四', '五', '六'];
+    sleepChart.innerHTML = buckets.map((b, i) => {
+      const d = new Date(b.start);
+      const isToday = i === 6;
+      const heightPct = b.minutes > 0 ? Math.max(8, Math.round((b.minutes / maxMin) * 100)) : 0;
+      const label = isToday ? '今' : dowNames[d.getDay()];
+      const tip = `${d.getMonth() + 1}月${d.getDate()}日 · ${b.count} 次 · ${b.minutes} 分钟`;
+      const bar = b.minutes > 0
+        ? `<span class="sleep-bar" style="height:${heightPct}%"></span>`
+        : '<span class="sleep-bar is-zero"></span>';
+      return (
+        `<div class="sleep-bar-col${isToday ? ' is-today' : ''}" title="${escapeHtml(tip)}" aria-label="${escapeHtml(tip)}">` +
+          `<span class="sleep-bar-val">${b.minutes > 0 ? b.minutes : ''}</span>` +
+          `<span class="sleep-bar-track">${bar}</span>` +
+          `<span class="sleep-bar-dow">${label}</span>` +
+        `</div>`
+      );
+    }).join('');
+
+    if (sleepRateMeta) {
+      const feedback = state.sleepLog.filter(e => e.sleepSuccess === true || e.sleepSuccess === false);
+      if (feedback.length) {
+        const slept = feedback.filter(e => e.sleepSuccess === true).length;
+        const rate = Math.round((slept / feedback.length) * 100);
+        sleepRateMeta.textContent = `入睡反馈 ${feedback.length} 次 · 成功率 ${rate}%`;
+      } else {
+        sleepRateMeta.textContent = '暂停后可记录是否入睡';
+      }
+    }
+    sleepStats.hidden = false;
+  }
+
   function renderSleepLog() {
     if (!sleepLogList) return;
+    renderSleepStats();
     if (!state.sleepLog.length) {
-      sleepLogList.innerHTML = '<p class="log-empty">还没有记录。开始一次播放后，这里会记下用了哪种声景、播了多久。</p>';
+      sleepLogList.innerHTML =
+        '<div class="empty-note">' +
+          '<span class="empty-note-icon">' + EMPTY_MOON_SVG + '</span>' +
+          '<p>还没有睡眠记录。开始一次播放后，这里会记下用了哪种声景、播了多久。</p>' +
+        '</div>';
       logSummaryMeta.textContent = '还没有记录';
       if (toggleLogListBtn) toggleLogListBtn.hidden = true;
       return;
@@ -2350,7 +2478,11 @@
   }
 
   if (clearLogBtn) {
-    clearLogBtn.addEventListener('click', () => {
+    if (exportLogBtn) {
+    exportLogBtn.addEventListener('click', exportSleepLogCsv);
+  }
+
+  clearLogBtn.addEventListener('click', () => {
       if (!state.sleepLog.length) {
         showToast('还没有可清空的记录');
         return;

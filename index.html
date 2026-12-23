@@ -220,6 +220,14 @@
             <p class="taper-status" id="taperStatus">未开启</p>
           </div>
 
+          <div class="sleep-stats" id="sleepStats" hidden>
+            <div class="sleep-stats-head">
+              <span class="sleep-stats-title">近 7 晚播放时长</span>
+              <span class="sleep-stats-rate" id="sleepRateMeta"></span>
+            </div>
+            <div class="sleep-chart" id="sleepChart" role="img" aria-label="近 7 晚每日播放时长柱状图"></div>
+          </div>
+
           <div class="log-list" id="sleepLogList"></div>
           <div class="sleep-feedback" id="sleepFeedback" role="status" aria-live="polite" hidden>
             <span class="sleep-feedback-title">这次宝宝有没有睡着？</span>
@@ -231,6 +239,7 @@
           </div>
           <div class="log-actions">
             <button type="button" class="inline-btn" id="toggleLogListBtn" aria-expanded="false" hidden>查看全部</button>
+            <button type="button" class="inline-btn" id="exportLogBtn">导出记录</button>
             <button type="button" class="inline-btn" id="clearLogBtn">清空记录</button>
           </div>
         </section>

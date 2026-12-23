@@ -1,6 +1,6 @@
 'use strict';
 
-const CACHE_NAME = 'xiaomian-v11';
+const CACHE_NAME = 'xiaomian-v12';
 const PRECACHE_ASSETS = [
   './',
   './index.html',

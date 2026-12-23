@@ -1678,6 +1678,149 @@ input[type="range"]:active::-webkit-slider-thumb {
   margin-top: 12px;
 }
 
+/* 近 7 晚时长柱状概览 */
+.sleep-stats {
+  background-color: var(--tile);
+  border-radius: 20px;
+  padding: 14px 15px 12px;
+  margin-bottom: 12px;
+}
+
+.sleep-stats-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.sleep-stats-title {
+  font-size: 0.8125rem;
+  font-weight: 700;
+  color: var(--ink);
+  letter-spacing: 0.01em;
+}
+
+.sleep-stats-rate {
+  font-size: 0.6875rem;
+  font-weight: 600;
+  color: var(--ink-muted);
+  text-align: right;
+}
+
+.sleep-chart {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.sleep-bar-col {
+  display: grid;
+  grid-template-rows: 13px 54px 15px;
+  align-items: end;
+  justify-items: center;
+  row-gap: 4px;
+  min-width: 0;
+}
+
+.sleep-bar-val {
+  font-size: 0.625rem;
+  line-height: 1;
+  font-weight: 700;
+  color: var(--ink-muted);
+  white-space: nowrap;
+}
+
+.sleep-bar-track {
+  width: 100%;
+  max-width: 26px;
+  height: 54px;
+  display: flex;
+  align-items: flex-end;
+  border-radius: 9px;
+  background-color: color-mix(in srgb, var(--line-strong) 42%, transparent);
+  overflow: hidden;
+}
+
+.sleep-bar {
+  display: block;
+  width: 100%;
+  border-radius: 9px 9px 6px 6px;
+  background: linear-gradient(180deg, var(--accent) 0%, color-mix(in srgb, var(--accent) 68%, var(--honey)) 130%);
+  transition: height 420ms var(--ease);
+}
+
+.sleep-bar.is-zero {
+  height: 4px;
+  border-radius: 999px;
+  background-color: var(--line-strong);
+}
+
+.sleep-bar-col.is-today .sleep-bar.is-zero {
+  background: var(--line-strong);
+}
+
+.sleep-bar-col.is-today .sleep-bar {
+  background: linear-gradient(180deg, var(--honey) 0%, var(--accent) 125%);
+}
+
+.sleep-bar-dow {
+  font-size: 0.6875rem;
+  line-height: 1;
+  font-weight: 600;
+  color: var(--ink-muted);
+}
+
+.sleep-bar-col.is-today .sleep-bar-dow {
+  color: var(--accent-ink);
+  font-weight: 800;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sleep-bar {
+    transition: none;
+  }
+}
+
+/* 空状态柔和插画 */
+.empty-note {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 10px;
+  padding: 20px 16px 22px;
+}
+
+.empty-note-icon {
+  width: 54px;
+  height: 54px;
+  border-radius: 18px;
+  display: grid;
+  place-items: center;
+  color: var(--honey-ink);
+  background-color: var(--honey-soft);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--honey) 38%, transparent);
+}
+
+.empty-note-icon svg {
+  width: 26px;
+  height: 26px;
+  display: block;
+}
+
+.empty-note p {
+  margin: 0;
+  max-width: 32em;
+  font-size: 0.8125rem;
+  line-height: 1.75;
+  color: var(--ink-muted);
+}
+
+.saved-empty.empty-note {
+  padding: 16px 12px 18px;
+}
+
 /* 入睡反馈条 */
 .sleep-feedback {
   position: fixed;
@@ -2975,5 +3118,24 @@ body.has-mini .shell {
   .is-playing .play-trigger,
   .nightlight.breathing .nl-glow {
     animation: none;
+  }
+}
+/* 超窄屏（iPhone SE 一代等 320px）：定时自定义行改为整行排布，避免控件挤压 */
+@media (max-width: 360px) {
+  .timer-subrows {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+
+  .timer-subrows .sub-pair {
+    width: 100%;
+  }
+
+  .timer-subrows .num-input,
+  .timer-subrows .native-select {
+    flex: 1;
+    width: auto;
+    min-width: 0;
   }
 }
