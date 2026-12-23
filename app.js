@@ -7,6 +7,7 @@
   const SUN_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2.2M12 19.8V22M4.93 4.93l1.55 1.55M17.52 17.52l1.55 1.55M2 12h2.2M19.8 12H22M4.93 19.07l1.55-1.55M17.52 6.48l1.55-1.55"/></svg>';
   const DUSK_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v2M5.6 5.6l1.4 1.4M18.4 5.6 17 7M3 14h18M7 14a5 5 0 0 1 10 0"/><path d="M5 18h14"/></svg>';
   const EMPTY_MOON_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 13.5A8.5 8.5 0 0 1 10.5 4 7 7 0 1 0 20 13.5Z"/><path d="M17.5 4.2h.01M19.5 7h.01"/></svg>';
+  const AUTO_THEME_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor" stroke="none"/><path d="M12 2.2v1.4M12 20.4v1.4M2.2 12h1.4M20.4 12h1.4"/></svg>';
 
   const TRACK_ICONS = {
     womb: '<svg class="pad-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h4l2-5 4 10 2.5-5H21"/></svg>',
@@ -67,6 +68,7 @@
 
   const state = {
     theme: 'mist', // 'mist' | 'dusk'
+    themeMode: 'auto', // 'auto' | 'mist' | 'dusk'
     toneWarmth: 'standard', // 'standard' | 'deep'
     isPlaying: false,
     currentAgeId: AGE_PRESETS[0] ? AGE_PRESETS[0].id : '0-3m',
@@ -106,6 +108,11 @@
   const themeToggleBtn = document.getElementById('themeToggleBtn');
   const themeIconWrap = document.getElementById('themeIconWrap');
   const themeLabel = document.getElementById('themeLabel');
+  const installAppBtn = document.getElementById('installAppBtn');
+  const installAppLabel = document.getElementById('installAppLabel');
+  const installHint = document.getElementById('installHint');
+  const installHintText = document.getElementById('installHintText');
+  const closeInstallHintBtn = document.getElementById('closeInstallHintBtn');
   const playToggleBtn = document.getElementById('playToggleBtn');
   const playIcon = document.getElementById('playIcon');
   const playToggleLabel = document.getElementById('playToggleLabel');
@@ -323,6 +330,7 @@
     try {
       const payload = {
         theme: state.theme,
+        themeMode: state.themeMode,
         toneWarmth: state.toneWarmth,
         currentAgeId: state.currentAgeId,
         activeSceneId: state.activeSceneId,
@@ -346,6 +354,12 @@
       if (!raw) return false;
       const s = JSON.parse(raw);
       if (!s || typeof s !== 'object') return false;
+      if (s.themeMode === 'auto' || s.themeMode === 'mist' || s.themeMode === 'dusk') {
+        state.themeMode = s.themeMode;
+      } else if (s.theme === 'dusk' || s.theme === 'mist') {
+        // 旧版本只存 theme：视为用户手动选择，保持原有外观
+        state.themeMode = s.theme;
+      }
       if (s.theme === 'dusk' || s.theme === 'mist') state.theme = s.theme;
       if (s.toneWarmth === 'deep' || s.toneWarmth === 'standard') state.toneWarmth = s.toneWarmth;
       if (AGE_PRESETS.some(p => p.id === s.currentAgeId)) {
@@ -411,6 +425,8 @@
 
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') {
+      // 手机息屏/切后台期间系统可能挂起定时器，回到前台立刻校准自动外观
+      syncAutoTheme();
       syncWakeLock();
       if (state.nightLightOpen) updateWallClock();
       syncTaperPlan();
@@ -481,11 +497,57 @@
   }
 
   /* ======================== Theme & Tone Warmth ======================== */
+  const THEME_MODES = ['auto', 'mist', 'dusk'];
+  let themeTransitionTimer = null;
+
+  // 自动外观：夜间 21:00–06:00（或系统深色偏好）用低眩光暮色，其余用暖底晨雾。
+  // 必须与 index.html 首屏防闪白脚本保持一致，否则冷启动会先深后浅地闪一下。
+  const darkSchemeQuery = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+  function themeByClock() {
+    const h = new Date().getHours();
+    return (h >= 21 || h < 6 || (darkSchemeQuery && darkSchemeQuery.matches)) ? 'dusk' : 'mist';
+  }
+
+  function applyTheme(next, withTransition) {
+    if (next !== 'mist' && next !== 'dusk') return false;
+    if (state.theme === next) return false;
+    // 只在真正换肤的瞬间启用配色过渡，避免常驻 transition 拖慢滚动与动画
+    if (withTransition && !prefersReduced) {
+      document.documentElement.classList.add('theme-shifting');
+      if (themeTransitionTimer) clearTimeout(themeTransitionTimer);
+      themeTransitionTimer = setTimeout(() => {
+        document.documentElement.classList.remove('theme-shifting');
+      }, 520);
+    }
+    state.theme = next;
+    syncThemeUI();
+    return true;
+  }
+
+  // 运行时跟随时间：跨过 21:00 / 06:00 自动换肤；夜灯开启时不打扰。
+  function syncAutoTheme() {
+    if (state.themeMode !== 'auto' || state.nightLightOpen) return;
+    const next = themeByClock();
+    if (next === state.theme) return;
+    applyTheme(next, true);
+    persistSession();
+    showToast(next === 'dusk' ? '已随夜色切换到暮色' : '天亮了，已切换回晨雾');
+  }
+
   function syncThemeUI() {
     document.documentElement.setAttribute('data-theme', state.theme);
     const isDusk = state.theme === 'dusk';
-    themeIconWrap.innerHTML = isDusk ? SUN_SVG : DUSK_SVG;
-    themeLabel.textContent = isDusk ? '晨雾' : '暮色';
+    if (state.themeMode === 'auto') {
+      themeIconWrap.innerHTML = AUTO_THEME_SVG;
+      themeLabel.textContent = '自动';
+      themeToggleBtn.setAttribute('aria-label', '外观：自动跟随时间，点按切换为晨雾');
+      themeToggleBtn.title = '自动跟随时间 · 当前' + (isDusk ? '暮色' : '晨雾');
+    } else {
+      themeIconWrap.innerHTML = isDusk ? SUN_SVG : DUSK_SVG;
+      themeLabel.textContent = isDusk ? '暮色' : '晨雾';
+      themeToggleBtn.setAttribute('aria-label', '外观：' + (isDusk ? '暮色' : '晨雾') + '，点按切换外观模式');
+      themeToggleBtn.title = '手动外观 · 点按切换';
+    }
     if (metaThemeColor) {
       metaThemeColor.setAttribute('content', state.nightLightOpen ? '#070504' : (isDusk ? '#10142a' : '#fbf5ec'));
     }
@@ -514,7 +576,15 @@
   }
 
   themeToggleBtn.addEventListener('click', () => {
-    state.theme = state.theme === 'mist' ? 'dusk' : 'mist';
+    const idx = THEME_MODES.indexOf(state.themeMode);
+    state.themeMode = THEME_MODES[(idx + 1) % THEME_MODES.length];
+    if (state.themeMode === 'auto') {
+      applyTheme(themeByClock(), true);
+      showToast('外观已设为自动跟随时间');
+    } else {
+      applyTheme(state.themeMode, true);
+      showToast(state.themeMode === 'dusk' ? '已固定为暮色外观' : '已固定为晨雾外观');
+    }
     syncThemeUI();
     persistSession();
   });
@@ -2192,6 +2262,10 @@
         cancelUnlockHold();
         return;
       }
+      if (installHint && !installHint.hidden) {
+        closeInstallHint();
+        return;
+      }
       if (onboardOverlay && onboardOverlay.classList.contains('is-open')) {
         closeOnboarding();
         return;
@@ -2201,7 +2275,7 @@
         return;
       }
     }
-    if (e.code === 'Space' && !getTopDialog()) {
+    if (e.code === 'Space' && !getTopDialog() && (!installHint || installHint.hidden)) {
       const tag = document.activeElement && document.activeElement.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || tag === 'BUTTON' || tag === 'SUMMARY' ||
           (document.activeElement && document.activeElement.isContentEditable)) return;
@@ -2697,6 +2771,8 @@
       document.body.style.overflow = '';
     }
     syncThemeUI();
+    // 夜灯期间跳过的自动换肤，退出夜灯时立刻补上
+    syncAutoTheme();
     syncWakeLock();
     syncMistHorizonLoop();
     const target = nlReturnFocus && nlReturnFocus.isConnected ? nlReturnFocus : openNightLightBtn;
@@ -2802,6 +2878,81 @@
     window.addEventListener('touchcancel', cancelUnlockHold);
   }
 
+  /* ======================== PWA Install Prompt ======================== */
+  let deferredInstallPrompt = null;
+  const isStandalone = Boolean(
+    window.matchMedia && window.matchMedia('(display-mode: standalone)').matches ||
+    navigator.standalone === true
+  );
+  const ua = navigator.userAgent || '';
+  const isIOS = /iPad|iPhone|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+  const isSafari = /Safari/.test(ua) && !/CriOS|FxiOS|EdgiOS|Chrome|Android/.test(ua);
+
+  function hideInstallEntry() {
+    if (installAppBtn) installAppBtn.hidden = true;
+    if (installHint) installHint.hidden = true;
+  }
+
+  function openInstallHint() {
+    if (!installHint || !installHintText) return;
+    installHintText.textContent = isIOS
+      ? '点按 Safari 底部工具栏的「分享」按钮，向下找到「添加到主屏幕」，再点「添加」。'
+      : '在浏览器菜单中选择「安装应用」或「添加到主屏幕」，即可把小眠固定到桌面。';
+    installHint.hidden = false;
+  }
+
+  function closeInstallHint() {
+    if (installHint) installHint.hidden = true;
+    if (installAppBtn) installAppBtn.focus({ preventScroll: true });
+  }
+
+  if (!isStandalone) {
+    // Chromium 系：拿到原生安装事件后给一键安装按钮
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredInstallPrompt = e;
+      if (installAppBtn) {
+        installAppBtn.hidden = false;
+        installAppBtn.setAttribute('aria-label', '把小眠安装到主屏幕');
+      }
+      if (installAppLabel) installAppLabel.textContent = '安装';
+    });
+
+    window.addEventListener('appinstalled', () => {
+      deferredInstallPrompt = null;
+      hideInstallEntry();
+      showToast('已安装到主屏幕，下次可全屏离线打开');
+    });
+
+    // iOS Safari 不派发 beforeinstallprompt，改为提供轻量指引
+    if (isIOS && isSafari && installAppBtn) {
+      installAppBtn.hidden = false;
+      installAppBtn.setAttribute('aria-label', '查看如何把小眠添加到主屏幕');
+      if (installAppLabel) installAppLabel.textContent = '安装';
+    }
+  }
+
+  if (installAppBtn) {
+    installAppBtn.addEventListener('click', async () => {
+      if (deferredInstallPrompt) {
+        try {
+          await deferredInstallPrompt.prompt();
+          const choice = await deferredInstallPrompt.userChoice;
+          if (choice && choice.outcome === 'accepted') hideInstallEntry();
+        } catch (e) {}
+        deferredInstallPrompt = null;
+      } else {
+        openInstallHint();
+      }
+    });
+  }
+  if (closeInstallHintBtn) closeInstallHintBtn.addEventListener('click', closeInstallHint);
+  if (installHint) {
+    installHint.addEventListener('click', (e) => {
+      if (e.target === installHint) closeInstallHint();
+    });
+  }
+
   /* ======================== PWA Service Worker Registration ======================== */
   let swRegistration = null;
   let updateCandidate = null;
@@ -2866,12 +3017,10 @@
   loadSleepLog();
   loadTaper();
   const hadSession = restoreSession();
-  if (!hadSession) {
-    const hour = new Date().getHours();
-    const preferDark = Boolean(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
-    if (hour >= 21 || hour < 6 || preferDark) {
-      state.theme = 'dusk';
-    }
+  if (state.themeMode === 'auto') {
+    state.theme = themeByClock();
+  } else if (!hadSession) {
+    state.theme = state.themeMode;
   }
   if (typeof audio.setToneWarmth === 'function') {
     audio.setToneWarmth(state.toneWarmth);
@@ -2900,6 +3049,17 @@
   resizeMistCanvas();
   syncMistHorizonLoop();
   syncMiniPlayerVisibility();
+
+  // 自动外观：每分钟检查是否跨过 21:00 / 06:00；系统深色偏好变化时立即响应
+  setInterval(syncAutoTheme, 60 * 1000);
+  if (darkSchemeQuery) {
+    const onSchemeChange = () => syncAutoTheme();
+    if (typeof darkSchemeQuery.addEventListener === 'function') {
+      darkSchemeQuery.addEventListener('change', onSchemeChange);
+    } else if (typeof darkSchemeQuery.addListener === 'function') {
+      darkSchemeQuery.addListener(onSchemeChange);
+    }
+  }
 
   // 首次使用展示三步引导
   let onboarded = false;

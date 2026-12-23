@@ -17,8 +17,12 @@
       try {
         var raw = localStorage.getItem('baby_sleep_aid_session_v2');
         var saved = raw ? JSON.parse(raw) : null;
-        var theme = saved && (saved.theme === 'dusk' || saved.theme === 'mist') ? saved.theme : null;
-        if (!theme) {
+        var mode = saved && (saved.themeMode === 'auto' || saved.themeMode === 'mist' || saved.themeMode === 'dusk')
+          ? saved.themeMode : 'auto';
+        var theme = null;
+        if (mode !== 'auto') {
+          theme = mode;
+        } else {
           var h = new Date().getHours();
           var preferDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
           theme = (h >= 21 || h < 6 || preferDark) ? 'dusk' : 'mist';
@@ -47,9 +51,16 @@
         <span class="brand-tagline">婴幼儿与儿童助眠声景</span>
       </div>
       <div class="top-actions">
-        <button type="button" class="header-action" id="themeToggleBtn" aria-label="切换晨雾与暮色外观">
+        <button type="button" class="header-action" id="themeToggleBtn" aria-label="切换外观：自动、晨雾或暮色">
           <span id="themeIconWrap" aria-hidden="true"></span>
-          <span id="themeLabel">暮色</span>
+          <span id="themeLabel">自动</span>
+        </button>
+        <button type="button" class="header-action install-action" id="installAppBtn" hidden>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 3v11m0 0 4-4m-4 4-4-4"/>
+            <path d="M4 16v2.5A2.5 2.5 0 0 0 6.5 21h11a2.5 2.5 0 0 0 2.5-2.5V16"/>
+          </svg>
+          <span id="installAppLabel">安装</span>
         </button>
         <button type="button" class="header-action" id="openNightLightBtn">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -283,6 +294,18 @@
   <div class="update-banner" id="updateBanner" role="status" hidden>
     <span>新版本已就绪</span>
     <button type="button" class="update-banner-btn" id="applyUpdateBtn">立即更新</button>
+  </div>
+
+  <!-- Install guidance (for browsers without beforeinstallprompt, e.g. iOS Safari) -->
+  <div class="install-hint" id="installHint" role="dialog" aria-modal="false" aria-labelledby="installHintTitle" hidden>
+    <div class="install-hint-card">
+      <div class="install-hint-head">
+        <span class="install-hint-title" id="installHintTitle">把小眠放到主屏幕</span>
+        <button type="button" class="install-hint-close" id="closeInstallHintBtn" aria-label="关闭安装说明">×</button>
+      </div>
+      <p class="install-hint-text" id="installHintText"></p>
+      <p class="install-hint-foot">装好后可全屏离线使用，深夜打开不刺眼。</p>
+    </div>
   </div>
 
   <!-- Pediatric Sleep Guide Drawer (睡眠锦囊) -->
