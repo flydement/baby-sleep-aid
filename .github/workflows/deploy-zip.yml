@@ -64,9 +64,12 @@ jobs:
           for f in content.js synth.js audio.js app.js sw.js; do
             node --check "_site/$f"
           done
-          mkdir -p _site/tools
-          cp tools/verify-synth.js _site/tools/
-          node _site/tools/verify-synth.js
+          # 在临时目录里校验，避免把脚本导出的 12MB 试听 WAV 一起发布到 Pages
+          CHECK_DIR=$(mktemp -d)
+          mkdir "$CHECK_DIR/tools"
+          cp _site/synth.js "$CHECK_DIR/"
+          cp tools/verify-synth.js "$CHECK_DIR/tools/"
+          node "$CHECK_DIR/tools/verify-synth.js"
 
       - name: Setup GitHub Pages
         uses: actions/configure-pages@v5

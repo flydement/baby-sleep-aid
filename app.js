@@ -94,6 +94,7 @@
     tracksShowAll: false,
     sleepLog: [],
     sessionStartedAt: 0,
+    sessionEndsAt: 0, // 定时应当结束的时刻；页面被挂起后补记录时以它为准
     taper: { active: false, startedAt: 0, baseVolume: 0.55, appliedStep: -1, snapshot: null }
   };
 
@@ -326,7 +327,16 @@
     } catch (e) {}
   }
 
+  // 拖动推子会连续触发保存：合并成一次写入，离开页面前再补写，避免同步存储拖慢手势
+  let persistSessionTimer = null;
   function persistSession() {
+    if (persistSessionTimer === null) persistSessionTimer = setTimeout(flushSession, 250);
+  }
+
+  function flushSession() {
+    if (persistSessionTimer === null) return;
+    clearTimeout(persistSessionTimer);
+    persistSessionTimer = null;
     try {
       const payload = {
         theme: state.theme,
@@ -405,17 +415,30 @@
 
   /* ======================== System MediaSession & WakeLock ======================== */
   let wakeLockSentinel = null;
+  let wakeLockPending = false;
   async function syncWakeLock() {
     if (!('wakeLock' in navigator)) return;
     // 播放时默认允许手机自动熄屏：定时结束与淡出已由音频时钟接管，
     // 熄屏后声音依旧准时停止。只有进入夜灯、或手动开启「保持常亮」才锁屏。
-    const shouldHold = state.nightLightOpen || (state.isPlaying && state.keepAwake);
+    const wantsLock = () => state.nightLightOpen || (state.isPlaying && state.keepAwake);
+    const shouldHold = wantsLock();
+    // 申请是异步的：期间不重复申请，否则多出来的锁无人释放，屏幕会一直亮着
+    if (wakeLockPending) return;
     try {
       if (shouldHold && !wakeLockSentinel && document.visibilityState === 'visible') {
-        wakeLockSentinel = await navigator.wakeLock.request('screen');
-        wakeLockSentinel.addEventListener('release', () => {
-          wakeLockSentinel = null;
+        wakeLockPending = true;
+        let sentinel;
+        try {
+          sentinel = await navigator.wakeLock.request('screen');
+        } finally {
+          wakeLockPending = false;
+        }
+        wakeLockSentinel = sentinel;
+        sentinel.addEventListener('release', () => {
+          if (wakeLockSentinel === sentinel) wakeLockSentinel = null;
         });
+        // 等待期间可能已经暂停或退出夜灯
+        if (!wantsLock()) await sentinel.release();
       } else if (!shouldHold && wakeLockSentinel) {
         await wakeLockSentinel.release();
         wakeLockSentinel = null;
@@ -423,7 +446,9 @@
     } catch (e) {}
   }
 
+  window.addEventListener('pagehide', flushSession);
   document.addEventListener('visibilitychange', () => {
+    if (document.hidden) flushSession();
     if (document.visibilityState === 'visible') {
       // 手机息屏/切后台期间系统可能挂起定时器，回到前台立刻校准自动外观
       syncAutoTheme();
@@ -721,8 +746,18 @@
     syncMediaSession();
   }
 
+  /** 整块重绘时保住键盘焦点，否则焦点掉回 body，下一次空格会误触播放 */
+  function replaceHtmlKeepingFocus(container, html, attr) {
+    const active = document.activeElement;
+    const key = active && container.contains(active) ? active.getAttribute(attr) : null;
+    container.innerHTML = html;
+    if (key === null) return;
+    const next = Array.from(container.querySelectorAll('[' + attr + ']')).find(el => el.getAttribute(attr) === key);
+    if (next) next.focus({ preventScroll: true });
+  }
+
   function renderAgePresets() {
-    ageGrid.innerHTML = AGE_PRESETS.map(p => {
+    replaceHtmlKeepingFocus(ageGrid, AGE_PRESETS.map(p => {
       const active = state.currentAgeId === p.id;
       return `
         <button
@@ -738,7 +773,7 @@
           <span class="age-stage-name">${escapeHtml(p.tag)}</span>
         </button>
       `;
-    }).join('');
+    }).join(''), 'data-age');
 
     const cur = AGE_PRESETS.find(p => p.id === state.currentAgeId) || AGE_PRESETS[0];
     if (cur) {
@@ -749,7 +784,7 @@
 
   function renderScenarioRecipes() {
     if (!sceneStrip) return;
-    sceneStrip.innerHTML = SCENE_RECIPES.map(r => {
+    replaceHtmlKeepingFocus(sceneStrip, SCENE_RECIPES.map(r => {
       const active = state.activeSceneId === r.id;
       const sub = r.subtitle || r.desc || '';
       return `
@@ -763,7 +798,7 @@
           <span class="scene-sub">${escapeHtml(sub)}</span>
         </button>
       `;
-    }).join('');
+    }).join(''), 'data-scene');
 
     const activeRecipe = SCENE_RECIPES.find(r => r.id === state.activeSceneId);
     if (activeRecipe) {
@@ -784,7 +819,8 @@
   }
 
   function renderTracks() {
-    tracksGrid.innerHTML = TRACKS.map(t => {
+    const hadFocus = tracksGrid.contains(document.activeElement);
+    replaceHtmlKeepingFocus(tracksGrid, TRACKS.map(t => {
       const st = state.tracks[t.id];
       const pct = Math.round(st.volume * 100);
       const iconSvg = TRACK_ICONS[t.id] || TRACK_ICONS.pink;
@@ -823,7 +859,7 @@
           </div>
         </div>
       `;
-    }).join('');
+    }).join(''), 'data-toggle-track');
 
     const enabledCount = getEnabledCount();
     const hasHidden = enabledCount > 0 && enabledCount < TRACKS.length;
@@ -833,6 +869,11 @@
       toggleTracksBtn.hidden = !hasHidden;
       toggleTracksBtn.textContent = state.tracksShowAll ? '收起未启用的声音' : `展开其余 ${TRACKS.length - enabledCount} 种声音`;
       toggleTracksBtn.setAttribute('aria-expanded', String(state.tracksShowAll));
+      // 刚关掉的声景会随折叠隐藏，焦点改放到「展开」按钮上
+      const focused = document.activeElement;
+      if (hadFocus && (!tracksGrid.contains(focused) || focused.offsetParent === null)) {
+        toggleTracksBtn.focus({ preventScroll: true });
+      }
     }
 
     renderNowPlayingSummary();
@@ -846,13 +887,20 @@
     if (idle) {
       // 还没开始时不显示一个看似正在倒计时的「45:00」。
       const presetMins = Math.max(1, Math.round(state.timerTotalSec / 60));
-      countdownDisplay.textContent = isContinuous ? '持续播放' : '准备就绪';
+      // 中途暂停时如实告诉用户还剩多少，再按播放会从这里继续
+      const isPaused = !isContinuous && state.timerRemainSec > 0 && state.timerRemainSec < state.timerTotalSec;
+      const idleText = isContinuous ? '持续播放' : (isPaused ? '已暂停' : '准备就绪');
+      countdownDisplay.textContent = idleText;
       if (countdownHint) {
-        countdownHint.textContent = isContinuous ? '尚未开始 · 点按播放' : `已预设 ${presetMins} 分钟 · 点按播放`;
+        countdownHint.textContent = isContinuous
+          ? '尚未开始 · 点按播放'
+          : (isPaused
+            ? `剩余约 ${Math.max(1, Math.ceil(state.timerRemainSec / 60))} 分钟 · 点按继续`
+            : `已预设 ${presetMins} 分钟 · 点按播放`);
       }
-      if (miniTime) miniTime.textContent = isContinuous ? '持续播放' : '准备就绪';
+      if (miniTime) miniTime.textContent = idleText;
       nlTimeDisplay.classList.add('is-text-mode');
-      nlTimeDisplay.textContent = isContinuous ? '持续播放' : '准备就绪';
+      nlTimeDisplay.textContent = idleText;
       timerProgressBar.style.transform = isContinuous ? 'scaleX(1)' : 'scaleX(0)';
       countdownSub.textContent = isContinuous ? '持续播放 · 手动停止' : `停止前 ${state.fadeDurationSec} 秒柔和渐弱`;
     } else {
@@ -959,7 +1007,7 @@
 
   /* ======================== Pediatric Sleep Guide Drawer ======================== */
   function renderSleepGuide() {
-    guideAgeGrid.innerHTML = AGE_PRESETS.map(p => {
+    replaceHtmlKeepingFocus(guideAgeGrid, AGE_PRESETS.map(p => {
       const active = state.guideAgeId === p.id;
       return `
         <button
@@ -975,7 +1023,7 @@
           <span class="age-stage-name">${escapeHtml(p.tag)}</span>
         </button>
       `;
-    }).join('');
+    }).join(''), 'data-guide-age');
 
     const cur = AGE_PRESETS.find(p => p.id === state.guideAgeId) || AGE_PRESETS[0];
     applyGuideAgeBtn.hidden = !cur || cur.id === state.currentAgeId;
@@ -1117,6 +1165,7 @@
   function applyAgePreset(ageId, silentToast) {
     const preset = AGE_PRESETS.find(p => p.id === ageId);
     if (!preset) return;
+    if (previewBackup) endPreview(true);
     state.currentAgeId = preset.id;
     state.activeSceneId = null;
     state.tracksShowAll = false;
@@ -1143,6 +1192,7 @@
   function applyScenarioRecipe(sceneId) {
     const recipe = SCENE_RECIPES.find(r => r.id === sceneId);
     if (!recipe) return;
+    if (previewBackup) endPreview(true);
     state.activeSceneId = recipe.id;
     state.tracksShowAll = false;
 
@@ -1176,6 +1226,7 @@
     // 结束提示音和定时结束必须始终用同一个结束点，改时长 / 改淡出 / 收回时一起重排。
     const timed = state.timerTotalSec > 0 && state.timerRemainSec > 0;
     const remain = Math.max(0, state.timerRemainSec);
+    state.sessionEndsAt = timed ? Date.now() + remain * 1000 : 0;
     if (typeof audio.updateSession === 'function') {
       audio.updateSession(timed ? remain : 0, state.fadeDurationSec);
     }
@@ -1189,8 +1240,9 @@
 
   function setTimerMinutes(minutes, silent) {
     const m = Math.max(0, Math.min(240, Number(minutes) || 0));
-    // 改动时长时保留已经播出的部分：点「45 分」不应该让正在进行的计时归零重来
-    const elapsed = state.timerTotalSec > 0
+    // 播放中改动时长时保留已经播出的部分：点「45 分」不应该让正在进行的计时归零重来；
+    // 没在播放时选时长就是要一段完整的新定时
+    const elapsed = state.isPlaying && state.timerTotalSec > 0
       ? Math.max(0, state.timerTotalSec - state.timerRemainSec)
       : 0;
     state.timerTotalSec = m * 60;
@@ -1241,6 +1293,7 @@
     }
     state.isPlaying = true;
     state.sessionStartedAt = Date.now();
+    state.sessionEndsAt = 0;
     const myToken = ++playSessionToken;
     hideSleepFeedback();
     renderPlayState();
@@ -1274,7 +1327,9 @@
     if (!state.isPlaying) {
       await startPlayback();
     } else {
-      pausePlayback(false);
+      // 试听途中按暂停：先还原原混音；若试听前本就没在播放，这一步已经停下
+      if (previewBackup) endPreview(true);
+      if (state.isPlaying) pausePlayback(false);
     }
   }
 
@@ -1285,8 +1340,10 @@
     if (state.calmBoostActive) {
       stopCalmBoost(true);
     }
-    audio.stopAllGentle();
+    audio.stopAllGentle({ keepChime: Boolean(completed) });
     const entry = recordSleepSession(completed);
+    // 一段定时播完就归位，下次播放从完整时长开始
+    if (completed) state.timerRemainSec = state.timerTotalSec;
     renderPlayState();
     renderTimerUI();
     if (completed) {
@@ -1301,6 +1358,7 @@
     stopCountdownLoop();
     let lastTs = Date.now();
     let lastClockRemain = null;
+    let lastShownSec = null;
     countdownInterval = setInterval(() => {
       if (!state.isPlaying) return;
       const now = Date.now();
@@ -1319,7 +1377,12 @@
           state.timerRemainSec = Math.max(0, state.timerRemainSec - dt);
         }
         lastClockRemain = clockRemain;
-        renderTimerUI();
+        // 界面只精确到秒，秒数没变就不碰 DOM
+        const shownSec = Math.ceil(state.timerRemainSec);
+        if (shownSec !== lastShownSec) {
+          lastShownSec = shownSec;
+          renderTimerUI();
+        }
         if (state.timerRemainSec <= 0) {
           pausePlayback(true);
         }
@@ -1360,7 +1423,8 @@
 
   window.addEventListener('resize', resizeMistCanvas);
 
-  function drawMistHorizonFrame() {
+  /** frames：距上一帧相当于多少个 60Hz 帧，使动画速度与实际刷新率无关 */
+  function drawMistHorizonFrame(frames = 1) {
     const w = waveCanvas.width;
     const h = waveCanvas.height;
     wCtx.clearRect(0, 0, w, h);
@@ -1370,9 +1434,10 @@
       ? audio.getFrequencyBars(16)
       : null;
 
+    const barEase = 1 - Math.pow(1 - 0.18, frames);
     for (let i = 0; i < 16; i++) {
       const target = (rawBars && typeof rawBars[i] === 'number') ? rawBars[i] : 0;
-      smoothedBars[i] += (target - smoothedBars[i]) * 0.18;
+      smoothedBars[i] += (target - smoothedBars[i]) * barEase;
     }
 
     let lowBand = 0;
@@ -1386,7 +1451,7 @@
     highBand /= 6;
 
     if (!prefersReduced) {
-      wavePhase += state.isPlaying ? (0.02 + energy * 0.012) : 0.0045;
+      wavePhase += (state.isPlaying ? (0.02 + energy * 0.012) : 0.0018) * frames;
     }
 
     const isDusk = state.theme === 'dusk';
@@ -1437,15 +1502,29 @@
 
   function animateMistHorizon(nowMs) {
     mistRafId = null;
-    if (document.hidden || state.nightLightOpen) return;
-    const minInterval = state.isPlaying ? 0 : 42;
-    if (!minInterval || !lastMistFrameMs || (nowMs - lastMistFrameMs) >= minInterval) {
-      lastMistFrameMs = nowMs || performance.now();
-      drawMistHorizonFrame();
+    if (!shouldAnimateMist()) return;
+    // 缓慢的雾汐 30fps 已足够顺滑，整晚播放时明显省电；待机时更低
+    const minInterval = state.isPlaying ? 30 : 42;
+    const delta = nowMs - lastMistFrameMs;
+    if (delta >= minInterval) {
+      lastMistFrameMs = nowMs;
+      drawMistHorizonFrame(Math.min(6, delta / (1000 / 60)));
     }
     if (!prefersReduced) {
       mistRafId = requestAnimationFrame(animateMistHorizon);
     }
+  }
+
+  let stageInView = true;
+  function shouldAnimateMist() {
+    return stageInView && !document.hidden && !state.nightLightOpen;
+  }
+
+  if ('IntersectionObserver' in window) {
+    new IntersectionObserver(entries => {
+      stageInView = entries[entries.length - 1].isIntersecting;
+      syncMistHorizonLoop();
+    }).observe(waveCanvas);
   }
 
   function syncMistHorizonLoop() {
@@ -1453,7 +1532,7 @@
       drawMistHorizonFrame();
       return;
     }
-    if (document.hidden || state.nightLightOpen) {
+    if (!shouldAnimateMist()) {
       if (mistRafId !== null) {
         cancelAnimationFrame(mistRafId);
         mistRafId = null;
@@ -1546,7 +1625,9 @@
 
   /** 记下这次用了哪种声景、播了多久；是否入睡由用户稍后反馈。 */
   function recordSleepSession(completed) {
-    const elapsedSec = state.sessionStartedAt ? (Date.now() - state.sessionStartedAt) / 1000 : 0;
+    // 息屏期间声音早已准时停下，但这里可能到第二天早上才执行：以应当结束的时刻为准
+    const endedAt = completed && state.sessionEndsAt ? Math.min(Date.now(), state.sessionEndsAt) : Date.now();
+    const elapsedSec = state.sessionStartedAt ? (endedAt - state.sessionStartedAt) / 1000 : 0;
     // 不足 10 秒的误触不记录
     if (elapsedSec < 10) {
       state.sessionStartedAt = 0;
@@ -1563,7 +1644,7 @@
 
     const entry = {
       id: 's_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
-      ts: Date.now(),
+      ts: endedAt,
       ageId: state.currentAgeId,
       sceneId: state.activeSceneId || null,
       sceneName: sceneName,
@@ -1903,6 +1984,7 @@
     if (!track) return;
 
     if (!previewBackup) {
+      flushSession(); // 先落盘原混音，别把临时的试听状态存进去
       previewBackup = {
         tracks: TRACKS.map(t => ({
           id: t.id,
@@ -2396,6 +2478,7 @@
     const pct = Number(slider.value);
     const vol = pct / 100;
     tr.volume = vol;
+    if (previewBackup) previewBackup.tracks.find(s => s.id === id).volume = vol;
     clearActiveScene();
     syncSliderFill(slider);
 
@@ -2551,12 +2634,12 @@
     clearLogBtn.classList.remove('is-armed');
   }
 
-  if (clearLogBtn) {
-    if (exportLogBtn) {
+  if (exportLogBtn) {
     exportLogBtn.addEventListener('click', exportSleepLogCsv);
   }
 
-  clearLogBtn.addEventListener('click', () => {
+  if (clearLogBtn) {
+    clearLogBtn.addEventListener('click', () => {
       if (!state.sleepLog.length) {
         showToast('还没有可清空的记录');
         return;
@@ -2631,6 +2714,7 @@
     if (loadBtn) {
       const p = state.savedPresets.find(x => x.id === loadBtn.dataset.loadPreset);
       if (!p) return;
+      if (previewBackup) endPreview(true);
       clearActiveScene();
       TRACKS.forEach(t => {
         if (p.mix && p.mix[t.id] !== undefined) {
@@ -2775,6 +2859,7 @@
     syncAutoTheme();
     syncWakeLock();
     syncMistHorizonLoop();
+    syncMiniPlayerVisibility();
     const target = nlReturnFocus && nlReturnFocus.isConnected ? nlReturnFocus : openNightLightBtn;
     nlReturnFocus = null;
     if (target) {

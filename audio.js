@@ -74,6 +74,9 @@
       this._sessionEndTime = null;
       this._sessionFadeSec = 60;
       this._chimeNodes = [];
+      this._chimeStartTime = null;
+      this._idleTimer = null;
+      this._suspending = false;
       this._calmBoostEndTime = null;
       this._previewEndTime = null;
 
@@ -159,8 +162,23 @@
       this._playSilentUnlockPulse();
       if (this._isActive) {
         this._startSilentKeepAlive();
+      } else {
+        this._suspendWhenIdle(1500);
       }
       return p;
+    }
+
+    /** 停止播放后挂起上下文：否则音频线程会整夜空转耗电。再次播放时由 ensureContext 恢复。 */
+    _suspendWhenIdle(delayMs) {
+      clearTimeout(this._idleTimer);
+      this._idleTimer = setTimeout(() => {
+        if (this._isActive || !this.ctx || this.ctx.state !== 'running') return;
+        this._suspending = true;
+        const done = () => {
+          this._suspending = false;
+        };
+        this.ctx.suspend().then(done, done);
+      }, delayMs);
     }
 
     _smoothParam(param, target, timeConstant) {
@@ -297,7 +315,8 @@
         this.analyser.connect(this.ctx.destination);
       }
 
-      if (this.ctx.state !== 'running') {
+      // 挂起尚未完成时 state 仍是 running，也必须排一次恢复
+      if (this.ctx.state !== 'running' || this._suspending) {
         try {
           const res = this.ctx.resume();
           if (res && typeof res.then === 'function') {
@@ -653,6 +672,7 @@
       this.cancelEndChime();
       const delay = Math.max(0, Number(delaySec) || 0);
       const base = this.ctx.currentTime + delay + 0.05;
+      this._chimeStartTime = base;
       const notes = [523.25, 659.25, 783.99];
       for (let i = 0; i < notes.length; i++) {
         const t = base + i * 0.3;
@@ -683,6 +703,7 @@
     cancelEndChime() {
       const list = this._chimeNodes || [];
       this._chimeNodes = [];
+      this._chimeStartTime = null;
       for (let i = 0; i < list.length; i++) {
         const node = list[i];
         try {
@@ -724,9 +745,13 @@
       return Math.max(0, this._previewEndTime - this.ctx.currentTime);
     }
 
-    stopAllGentle() {
+    /** options.keepChime：定时自然结束时，让正在响起的结束提示音放完 */
+    stopAllGentle(options) {
       this._isActive = false;
-      this.cancelEndChime();
+      const chimeDue = Boolean(options && options.keepChime && this.ctx &&
+        this._chimeStartTime !== null && this._chimeStartTime <= this.ctx.currentTime + 0.5);
+      if (!chimeDue) this.cancelEndChime();
+      this._suspendWhenIdle(chimeDue ? 3500 : 1000);
       this._calmBoostEndTime = null;
       this._calmBoost = 0;
       this._previewEndTime = null;
@@ -881,6 +906,7 @@
 
         // Soft stereo raindrop plinks via lookahead clock
         // 预排 45 秒：页面被挂起后雨滴仍可继续
+        const pendingDrops = new Set();
         const stopDrops = this._createLookahead((when) => {
           if (Math.random() <= 0.45) {
             const osc = this.ctx.createOscillator();
@@ -895,22 +921,38 @@
             g.gain.linearRampToValueAtTime(peak, when + 0.01);
             g.gain.exponentialRampToValueAtTime(0.0001, when + 0.08);
 
+            let tail = g;
             if (this.ctx.createStereoPanner) {
               const pan = this.ctx.createStereoPanner();
               pan.pan.setValueAtTime(Math.random() * 1.4 - 0.7, when);
               osc.connect(g);
               g.connect(pan);
               pan.connect(trackGain);
+              tail = pan;
             } else {
               osc.connect(g);
               g.connect(trackGain);
             }
             osc.start(when);
             osc.stop(when + 0.09);
+            const drop = { osc, tail };
+            pendingDrops.add(drop);
+            osc.onended = () => {
+              pendingDrops.delete(drop);
+              tail.disconnect();
+            };
           }
           return 0.24 + Math.random() * 0.22;
         }, { horizonSec: 45, tickMs: 2000 });
-        cleanup.push(stopDrops);
+        cleanup.push(stopDrops, () => {
+          // 释放已经预排到 45 秒后的雨滴，避免反复开关时堆积节点
+          pendingDrops.forEach(({ osc, tail }) => {
+            osc.onended = null;
+            osc.stop();
+            tail.disconnect();
+          });
+          pendingDrops.clear();
+        });
       } else if (id === 'ocean') {
         scale = 0.62;
         const src = this.ctx.createBufferSource();

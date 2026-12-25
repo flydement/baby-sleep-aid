@@ -1,6 +1,8 @@
 'use strict';
 
-const CACHE_NAME = 'xiaomian-v13';
+const CACHE_NAME = 'xiaomian-v14';
+// 网络迟迟没有响应时，多久后改用缓存
+const NETWORK_TIMEOUT_MS = 2500;
 const PRECACHE_ASSETS = [
   './',
   './index.html',
@@ -18,7 +20,10 @@ const PRECACHE_ASSETS = [
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(PRECACHE_ASSETS))
+    caches.open(CACHE_NAME).then((cache) => 
+      // 绕过 HTTP 缓存，避免把旧文件装进新版本
+      cache.addAll(PRECACHE_ASSETS.map((asset) => new Request(asset, { cache: 'reload' })))
+    )
   );
 });
 
@@ -58,25 +63,31 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== self.location.origin) return;
 
   // Network-first for same-origin assets so updates show immediately while offline reloads work 100%
+  const network = fetch(request).then((response) => {
+    if (response.status === 200) {
+      const copy = response.clone();
+      event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.put(request, copy)).catch(() => {}));
+    }
+    return response;
+  });
+
+  const fromCache = () =>
+    caches.match(request, { ignoreSearch: true }).then((cached) => {
+      if (cached || request.mode !== 'navigate') return cached;
+      return caches.match('./index.html');
+    });
+
+  // 弱网时请求可能挂上几十秒：超时后先用缓存打开，网络结果仍会在后台更新缓存
+  const slowFallback = new Promise((resolve) => {
+    setTimeout(resolve, NETWORK_TIMEOUT_MS);
+  })
+    .then(fromCache)
+    .then((cached) => cached || network);
+
+  event.waitUntil(network.catch(() => {}));
   event.respondWith(
-    fetch(request)
-      .then((networkResponse) => {
-        if (networkResponse && networkResponse.status === 200) {
-          const responseClone = networkResponse.clone();
-          caches.open(CACHE_NAME).then((cache) => {
-            cache.put(request, responseClone);
-          });
-        }
-        return networkResponse;
-      })
-      .catch(() =>
-        caches.match(request, { ignoreSearch: true }).then((cachedResponse) => {
-          if (cachedResponse) return cachedResponse;
-          if (request.mode === 'navigate') {
-            return caches.match('./index.html').then((idx) => idx || caches.match('./'));
-          }
-          return undefined;
-        })
-      )
+    Promise.race([network, slowFallback]).catch(() =>
+      fromCache().then((cached) => cached || Response.error())
+    )
   );
 });

@@ -96,9 +96,26 @@
     return peak * Math.pow(0.0001 / peak, u);
   }
 
+  /** 整段生成 envelopeAt 包络：指数段用递推代替逐点 Math.pow */
+  function envelopeCurve(n, sampleRate, attack, peak, decayEnd) {
+    var env = new Float32Array(n);
+    var i = 0;
+    for (; i < n && i / sampleRate < attack; i++) env[i] = envelopeAt(i / sampleRate, attack, peak, decayEnd);
+    var v = envelopeAt(i / sampleRate, attack, peak, decayEnd);
+    var ratio = Math.pow(0.0001 / peak, 1 / ((decayEnd - attack) * sampleRate));
+    for (; i < n && i / sampleRate < decayEnd; i++) {
+      env[i] = v;
+      v *= ratio;
+    }
+    for (; i < n; i++) env[i] = 0.0001;
+    return env;
+  }
+
   /** 理想三角波（band-unlimited），相位为弧度 */
   function triangleAt(phase) {
-    return (2 / Math.PI) * Math.asin(Math.sin(phase));
+    var u = phase / TWO_PI + 0.25;
+    u -= Math.floor(u);
+    return 1 - 4 * Math.abs(u - 0.5);
   }
 
   /** 等功率声像：pan ∈ [-1, 1] */
@@ -242,17 +259,14 @@
       var dur = 1.7;
       var n = Math.ceil(dur * sampleRate);
       var raw = new Float32Array(n);
-      var env = new Float32Array(n);
-      var peak = 0.43 * velocity;
+      var env = envelopeCurve(n, sampleRate, 0.017, 0.43 * velocity, 1.62);
       var p1 = 0;
       var p2 = 0;
       var j;
       for (j = 0; j < n; j++) {
-        var tt = j / sampleRate;
         p1 += TWO_PI * freq / sampleRate;
         p2 += TWO_PI * (freq * 2) / sampleRate;
         raw[j] = Math.sin(p1) + 0.115 * velocity * triangleAt(p2);
-        env[j] = envelopeAt(tt, 0.017, peak, 1.62);
       }
       var filtered = lowpassMono(raw, sampleRate, 2450 + velocity * 550, 1250, 1.4, 1);
       var normPitch = clamp((freq - 680) / 280, -1, 1);
@@ -305,17 +319,14 @@
       var dur = sustainDecay + 0.12;
       var n = Math.ceil(dur * sampleRate);
       var raw = new Float32Array(n);
-      var env = new Float32Array(n);
-      var peak = 0.41 * velocity;
+      var env = envelopeCurve(n, sampleRate, 0.052, 0.41 * velocity, sustainDecay);
       var p1 = 0;
       var p2 = 0;
       var j;
       for (j = 0; j < n; j++) {
-        var tt = j / sampleRate;
         p1 += TWO_PI * note.f / sampleRate;
         p2 += TWO_PI * (note.f * 0.5) / sampleRate;
         raw[j] = triangleAt(p1) + 0.28 * Math.sin(p2);
-        env[j] = envelopeAt(tt, 0.052, peak, sustainDecay);
       }
       var filtered = lowpassMono(raw, sampleRate, 920 + velocity * 190, 390, 1.85, 1);
       var normPitch = clamp((note.f - 392) / 160, -1, 1);
