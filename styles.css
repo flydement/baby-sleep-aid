@@ -21,7 +21,7 @@
   /* 墨色（偏暖的茄紫墨，而非纯黑） */
   --ink: #372f40;
   --ink-secondary: #6b6074;
-  --ink-muted: #9a8e9e;
+  --ink-muted: #716676;
 
   --line: rgba(92, 68, 58, 0.08);
   --line-strong: rgba(92, 68, 58, 0.15);
@@ -33,7 +33,7 @@
   --accent-ink: #a84c2c;
   --accent-soft: #fbe7db;
   --accent-border: rgba(226, 127, 86, 0.42);
-  --accent-contrast: #fff9f1;
+  --accent-contrast: #2b1a1e;
 
   /* 蜂蜜色月光 */
   --honey: #f5c36c;
@@ -96,7 +96,7 @@ html[data-theme="dusk"] {
 
   --ink: #f4efe6;
   --ink-secondary: #b9bacd;
-  --ink-muted: #8b90aa;
+  --ink-muted: #9a9fb8;
 
   --line: rgba(235, 235, 255, 0.08);
   --line-strong: rgba(235, 235, 255, 0.16);
@@ -361,10 +361,10 @@ summary:focus-visible {
 }
 
 .stage-section    { order: 1; }
-.controls-section { order: 2; }
-.age-section      { order: 3; }
-.mixer-section    { order: 4; }
-.scene-section    { order: 5; }
+.scene-section    { order: 2; }
+.controls-section { order: 3; }
+.age-section      { order: 4; }
+.mixer-section    { order: 5; }
 .log-section      { order: 6; }
 .saved-section    { order: 7; }
 
@@ -893,7 +893,6 @@ summary:focus-visible {
 
 .age-tab[aria-selected="true"] .age-stage-name {
   color: var(--accent-ink);
-  opacity: 0.82;
 }
 
 .age-advice {
@@ -1102,12 +1101,11 @@ summary:focus-visible {
 }
 
 .sound-pad.enabled .pad-vol-value {
-  color: color-mix(in srgb, var(--pad-accent) 80%, var(--ink));
+  color: color-mix(in srgb, var(--pad-accent) 45%, var(--ink));
 }
 
 .pct-unit {
   font-size: 0.72em;
-  opacity: 0.7;
   margin-left: 1px;
 }
 
@@ -1321,7 +1319,6 @@ input[type="range"]:active::-webkit-slider-thumb {
 
 .scene-tab[aria-pressed="true"] .scene-sub {
   color: var(--accent-ink);
-  opacity: 0.78;
 }
 
 /* ======================== 定时与音量 ======================== */
@@ -2496,11 +2493,45 @@ input[type="range"]:active::-webkit-slider-thumb {
 
 .nl-actions-row {
   width: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
+}
+
+.nl-dim-row > span {
+  flex-shrink: 0;
+}
+
+.nl-dim-value {
+  width: 2.6em;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.nl-veil {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  background-color: #000;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 1s linear;
+}
+
+.nl-veil.is-off {
+  pointer-events: auto;
+}
+
+/* 矮屏手机：压缩留白，保证长按返回始终在屏内 */
+@media (max-height: 700px) {
+  .nightlight {
+    padding-top: calc(20px + env(safe-area-inset-top, 0px));
+    padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .nl-bottom {
+    gap: 10px;
+  }
 }
 
 .nl-sub-btn {
@@ -3257,5 +3288,16 @@ html[data-theme="dusk"] .install-action:not([hidden]) {
     flex: 1;
     width: auto;
     min-width: 0;
+  }
+}
+
+/* 入睡反馈条出现时，轻提示让到它上方，避免互相遮挡 */
+body:has(.sleep-feedback:not([hidden])) .toast {
+  bottom: calc(100px + env(safe-area-inset-bottom, 0px));
+}
+
+@media (max-width: 899px) {
+  body:has(.sleep-feedback:not([hidden])) .toast {
+    bottom: calc(210px + env(safe-area-inset-bottom, 0px));
   }
 }

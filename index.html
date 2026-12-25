@@ -72,7 +72,7 @@
     </header>
 
     <main class="layout">
-      <!-- Left Rail on Desktop; Stage #1 & Controls #5 on Mobile -->
+      <!-- Left Rail on Desktop; Stage #1 & Controls #3 on Mobile -->
       <div class="left-rail">
         <section class="stage stage-section" id="stageCard" aria-label="播放状态与倒计时">
           <canvas class="mist-canvas" id="waveCanvas" width="640" height="184" aria-hidden="true"></canvas>
@@ -171,7 +171,7 @@
         </section>
       </div>
 
-      <!-- Right Rail on Desktop; Age #2, Sound Matrix #3, Scenarios #4 & Saved #6 on Mobile -->
+      <!-- Right Rail on Desktop; Scenarios #2, Age #4, Sound Matrix #5, Log #6 & Saved #7 on Mobile -->
       <div class="right-rail">
         <section class="age-section" aria-label="按月龄调音">
           <div class="sec-head">
@@ -338,21 +338,30 @@
 
     <div class="nl-bottom">
       <div class="nl-dim-row">
-        <span>暗</span>
+        <span>灯光</span>
         <input type="range" id="nlBrightnessSlider" min="15" max="100" value="45" aria-label="夜灯亮度" />
-        <span>亮</span>
+        <span class="nl-dim-value" id="nlBrightnessText">45%</span>
+      </div>
+      <div class="nl-dim-row">
+        <span>音量</span>
+        <input type="range" id="nlVolumeSlider" min="0" max="100" value="55" aria-label="主音量" />
+        <span class="nl-dim-value" id="nlVolumeText">55%</span>
       </div>
       <div class="nl-actions-row">
         <button type="button" class="nl-sub-btn" id="nlPlayToggleBtn" aria-label="连点两次切换播放或暂停">开始播放</button>
+        <button type="button" class="nl-sub-btn" id="nlExtendTimerBtn" aria-label="连点两次延长 10 分钟">+10 分钟</button>
+        <button type="button" class="nl-sub-btn" id="nlCalmBtn">安抚加强</button>
+        <button type="button" class="nl-sub-btn" id="nlAutoOffBtn">随定时熄灯：开</button>
         <button type="button" class="nl-sub-btn" id="nlToneToggleBtn" aria-label="切换夜灯光色">光色：暖琥珀</button>
         <button type="button" class="nl-sub-btn" id="nlBreatheToggleBtn">呼吸微光：开</button>
-        <button type="button" class="nl-sub-btn" id="nlExtendTimerBtn" aria-label="连点两次延长 10 分钟">+10 分钟</button>
       </div>
       <button type="button" class="unlock-btn" id="unlockHoldBtn" aria-label="长按 1 秒返回界面；键盘可按住空格或回车 1 秒">
         <div class="unlock-fill" id="unlockFill"></div>
         <span class="unlock-text">长按 1 秒返回界面<span class="unlock-kb-hint">键盘：按住空格或回车 1 秒</span></span>
       </button>
     </div>
+    <!-- 随定时渐暗的遮罩；熄灯后盖住全部按钮，第一下轻触只负责亮灯 -->
+    <div class="nl-veil" id="nlVeil" aria-hidden="true"></div>
   </div>
 
   <!-- First-run Onboarding (首启引导) -->

@@ -85,6 +85,8 @@
     nlBrightness: 45,
     nlBreathing: true,
     nlTone: 'amber',
+    nlAutoOff: true, // 夜灯随定时渐暗并熄灭
+    nlOff: false, // 夜灯已熄（全黑，轻触亮起）
     calmBoostActive: false,
     calmBoostRemainSec: 0,
     calmBoostLevel: 0,
@@ -159,6 +161,12 @@
   const nlMixLabel = document.getElementById('nlMixLabel');
   const nlStatusLabel = document.getElementById('nlStatusLabel');
   const nlBrightnessSlider = document.getElementById('nlBrightnessSlider');
+  const nlBrightnessText = document.getElementById('nlBrightnessText');
+  const nlVolumeSlider = document.getElementById('nlVolumeSlider');
+  const nlVolumeText = document.getElementById('nlVolumeText');
+  const nlCalmBtn = document.getElementById('nlCalmBtn');
+  const nlAutoOffBtn = document.getElementById('nlAutoOffBtn');
+  const nlVeil = document.getElementById('nlVeil');
   const nlPlayToggleBtn = document.getElementById('nlPlayToggleBtn');
   const nlToneToggleBtn = document.getElementById('nlToneToggleBtn');
   const nlBreatheToggleBtn = document.getElementById('nlBreatheToggleBtn');
@@ -351,6 +359,7 @@
         nlBrightness: state.nlBrightness,
         nlBreathing: state.nlBreathing,
         nlTone: state.nlTone,
+        nlAutoOff: state.nlAutoOff,
         keepAwake: state.keepAwake,
         endChime: state.endChime
       };
@@ -395,6 +404,7 @@
       }
       if (typeof s.nlBreathing === 'boolean') state.nlBreathing = s.nlBreathing;
       if (s.nlTone === 'red' || s.nlTone === 'amber') state.nlTone = s.nlTone;
+      if (typeof s.nlAutoOff === 'boolean') state.nlAutoOff = s.nlAutoOff;
       if (typeof s.keepAwake === 'boolean') state.keepAwake = s.keepAwake;
       if (typeof s.endChime === 'boolean') state.endChime = s.endChime;
       if (s.tracks && typeof s.tracks === 'object') {
@@ -420,7 +430,7 @@
     if (!('wakeLock' in navigator)) return;
     // 播放时默认允许手机自动熄屏：定时结束与淡出已由音频时钟接管，
     // 熄屏后声音依旧准时停止。只有进入夜灯、或手动开启「保持常亮」才锁屏。
-    const wantsLock = () => state.nightLightOpen || (state.isPlaying && state.keepAwake);
+    const wantsLock = () => (state.nightLightOpen && !state.nlOff) || (state.isPlaying && state.keepAwake);
     const shouldHold = wantsLock();
     // 申请是异步的：期间不重复申请，否则多出来的锁无人释放，屏幕会一直亮着
     if (wakeLockPending) return;
@@ -639,6 +649,7 @@
     } else {
       calmBoostLabel.textContent = '安抚加强 · 3 分';
     }
+    renderNlCalm();
   }
 
   function stopCalmBoost(silent) {
@@ -936,6 +947,8 @@
       }
     }
 
+    syncNightLightDim();
+
     document.title = state.isPlaying
       ? (isContinuous ? '播放中 · 小眠' : `${formatTime(state.timerRemainSec)} · 小眠`)
       : '小眠';
@@ -966,6 +979,9 @@
     const pct = Math.round(state.masterVolume * 100);
     masterVolSlider.value = String(pct);
     syncSliderFill(masterVolSlider);
+    nlVolumeSlider.value = String(pct);
+    syncSliderFill(nlVolumeSlider);
+    nlVolumeText.textContent = pct > 65 ? '偏大' : pct + '%';
     if (pct > 65) {
       masterVolText.classList.add('warn');
       masterVolText.innerHTML = `${formatPctHtml(pct)} · 音量偏大`;
@@ -1348,6 +1364,8 @@
     renderTimerUI();
     if (completed) {
       nlStatusLabel.textContent = '定时结束 · 已柔和静音';
+      // 手机被锁屏过、事后才补上的结束不熄灯：用户正拿起手机看屏幕
+      if (state.nightLightOpen && state.nlAutoOff && Date.now() - state.sessionEndsAt < 5000) setNightLightOff(true);
       showToast('定时结束，已柔和静音');
     }
     if (entry) showSleepFeedback(entry);
@@ -1473,7 +1491,8 @@
     const drawSpectrumRibbon = (baseY, ampScale, freq, speed, isForeground, fillStyle) => {
       wCtx.beginPath();
       wCtx.moveTo(0, h);
-      for (let x = 0; x <= w; x += 6) {
+      // 最后一点必须落在右边缘上，否则右侧会露出缺口
+      for (let x = 0; ; x = Math.min(x + 6, w)) {
         const norm = x / w;
         const leftWeight = Math.pow(1 - norm, 1.35);
         const rightWeight = Math.pow(norm, 1.35);
@@ -1489,6 +1508,7 @@
 
         const y = baseY - lowPulseLift - midSwell - calmLift + primaryWave + secondaryWave + highRipple;
         wCtx.lineTo(x, y);
+        if (x >= w) break;
       }
       wCtx.lineTo(w, h);
       wCtx.closePath();
@@ -2366,12 +2386,14 @@
     }
   });
 
-  masterVolSlider.addEventListener('input', e => {
+  const onVolumeInput = e => {
     state.masterVolume = Number(e.target.value) / 100;
     audio.setMasterVolume(state.masterVolume);
     renderVolumeSafety();
     persistSession();
-  });
+  };
+  masterVolSlider.addEventListener('input', onVolumeInput);
+  nlVolumeSlider.addEventListener('input', onVolumeInput);
 
   timerChipGrid.addEventListener('click', e => {
     const btn = e.target.closest('[data-min]');
@@ -2825,7 +2847,71 @@
     nlExtendArmTimer = setTimeout(() => resetNlExtendArm(), 1400);
   });
 
+  let nlCalmArmed = false;
+  let nlCalmArmTimer = null;
+
+  function renderNlCalm() {
+    const active = state.calmBoostActive;
+    nlCalmBtn.classList.toggle('is-armed', nlCalmArmed);
+    nlCalmBtn.setAttribute('aria-pressed', String(active));
+    if (nlCalmArmed) nlCalmBtn.textContent = active ? '再点确认结束' : '再点确认安抚';
+    else nlCalmBtn.textContent = active ? `安抚中 ${formatShortDuration(state.calmBoostRemainSec)}` : '安抚加强';
+  }
+
+  function resetNlCalmArm() {
+    nlCalmArmed = false;
+    clearTimeout(nlCalmArmTimer);
+    renderNlCalm();
+  }
+
+  nlCalmBtn.addEventListener('click', () => {
+    if (!nlCalmArmed) {
+      nlCalmArmed = true;
+      renderNlCalm();
+      clearTimeout(nlCalmArmTimer);
+      nlCalmArmTimer = setTimeout(resetNlCalmArm, 2600);
+      return;
+    }
+    resetNlCalmArm();
+    toggleCalmBoost();
+  });
+
+  /** 声音渐弱时灯光一起变暗；渐弱期间留一点余光，仍能看清按钮 */
+  function syncNightLightDim() {
+    let dark = 0;
+    if (state.nlOff) {
+      dark = 1;
+    } else if (state.nlAutoOff && state.isPlaying && state.timerTotalSec > 0) {
+      dark = 0.85 * Math.max(0, 1 - state.timerRemainSec / state.fadeDurationSec);
+    }
+    nlVeil.style.opacity = String(Number(dark.toFixed(3)));
+  }
+
+  function setNightLightOff(off) {
+    state.nlOff = off;
+    nlVeil.classList.toggle('is-off', off);
+    syncNightLightDim();
+    syncWakeLock(); // 熄灯后允许手机自动熄屏
+  }
+
+  nlVeil.addEventListener('click', () => setNightLightOff(false));
+  nightLightOverlay.addEventListener('keydown', e => {
+    if (!state.nlOff) return;
+    e.preventDefault();
+    e.stopPropagation();
+    setNightLightOff(false);
+  }, true);
+
+  nlAutoOffBtn.addEventListener('click', () => {
+    state.nlAutoOff = !state.nlAutoOff;
+    updateNightLightStyle();
+    syncNightLightDim();
+    persistSession();
+  });
+
   function updateNightLightStyle() {
+    nlBrightnessText.textContent = state.nlBrightness + '%';
+    nlAutoOffBtn.textContent = `随定时熄灯：${state.nlAutoOff ? '开' : '关'}`;
     const ratio = state.nlBrightness / 100;
     nightLightOverlay.setAttribute('data-nl-tone', state.nlTone);
     nightLightGlow.style.opacity = String(ratio);
@@ -2847,7 +2933,9 @@
     stopWallClockLoop();
     resetNlExtendArm();
     resetNlPlayArm();
+    resetNlCalmArm();
     state.nightLightOpen = false;
+    setNightLightOff(false);
     nightLightOverlay.classList.remove('open');
     nightLightOverlay.setAttribute('aria-hidden', 'true');
     document.documentElement.style.overflow = '';
