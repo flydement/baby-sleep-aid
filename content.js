@@ -101,8 +101,16 @@
     { id: 'shush', name: '轻柔嘘声', meta: '模拟轻拍安抚', defaultVol: 0.38 },
     { id: 'rain', name: '温柔夜雨', meta: '窗外绵密细雨', defaultVol: 0.55 },
     { id: 'ocean', name: '微风海浪', meta: '缓慢潮汐呼吸', defaultVol: 0.48 },
-    { id: 'musicbox', name: '八音盒', meta: '慢速小星星', defaultVol: 0.60 },
-    { id: 'lullaby', name: '摇篮曲', meta: '柔音勃拉姆斯', defaultVol: 0.64 }
+    { id: 'warmpad', name: '暖音长垫', meta: '绵长和音无旋律', defaultVol: 0.50 },
+    { id: 'crickets', name: '夏夜虫鸣', meta: '远处轻柔蟋蟀', defaultVol: 0.42 },
+    // group: 'melody' 的旋律同时只播一首，避免调子互相打架
+    { id: 'musicbox', name: '八音盒', meta: '慢速小星星', defaultVol: 0.60, group: 'melody' },
+    { id: 'lullaby', name: '摇篮曲', meta: '柔音勃拉姆斯', defaultVol: 0.64, group: 'melody' },
+    { id: 'hum', name: '轻声哼唱', meta: '民谣小宝贝别哭', defaultVol: 0.60, group: 'melody' },
+    { id: 'mobile', name: '床铃', meta: '舒伯特摇篮曲', defaultVol: 0.58, group: 'melody' },
+    { id: 'harp', name: '竖琴', meta: '帕赫贝尔卡农', defaultVol: 0.58, group: 'melody' },
+    { id: 'piano', name: '轻柔钢琴', meta: '法国童谣月光下', defaultVol: 0.58, group: 'melody' },
+    { id: 'kalimba', name: '拇指琴', meta: '江南小调茉莉花', defaultVol: 0.58, group: 'melody' }
   ];
 
   const SCENE_RECIPES = [
@@ -153,6 +161,22 @@
       minutes: 30,
       toneWarmth: 'deep',
       mix: { lullaby: 0.54, rain: 0.42 }
+    },
+    {
+      id: 'hum-hold',
+      name: '抱睡哼唱',
+      subtitle: '轻声哼唱陪着入睡',
+      minutes: 30,
+      toneWarmth: 'deep',
+      mix: { hum: 0.58, warmpad: 0.30 }
+    },
+    {
+      id: 'summer-night',
+      name: '夏夜床铃',
+      subtitle: '摇篮曲伴远处虫鸣',
+      minutes: 30,
+      toneWarmth: 'standard',
+      mix: { mobile: 0.56, crickets: 0.32 }
     }
   ];
 

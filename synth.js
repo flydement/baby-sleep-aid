@@ -12,6 +12,9 @@
  *   renderShushEnvelope(sampleRate, rng) -> Float32Array (mono, 增益包络)
  *   renderMusicbox(sampleRate, rng)   -> { left, right, length }
  *   renderLullaby(sampleRate, rng)    -> { left, right, length }
+ *   renderHarp / renderPiano / renderKalimba(sampleRate, rng) -> { left, right, length }
+ *   renderMobile / renderHum / renderCrickets(sampleRate, rng) -> { left, right, length }
+ *   renderWarmPad(sampleRate)         -> { left, right, length }
  */
 (function (root, factory) {
   'use strict';
@@ -335,7 +338,251 @@
     return out;
   }
 
+  /* ======================== 竖琴 · 钢琴 · 拇指琴 ======================== */
+
+  /** 音色由若干分音组成：[倍频, 幅度, 衰减到 -60dB 的秒数] */
+  var VOICES = {
+    harp: { attack: 0.012, partials: [[1, 1, 3.4], [2, 0.34, 2.0], [3, 0.13, 1.2], [4, 0.05, 0.8]] },
+    piano: { attack: 0.024, partials: [[1, 1, 3.0], [2, 0.28, 1.7], [3, 0.08, 1.0]] },
+    chime: { attack: 0.014, partials: [[1, 1, 3.2], [2, 0.16, 1.8], [3, 0.05, 0.7]] },
+    kalimba: { attack: 0.010, partials: [[1, 1, 2.2], [2, 0.10, 1.0], [5.4, 0.035, 0.22]] }
+  };
+
+  function midiToHz(m) {
+    return 440 * Math.pow(2, (m - 69) / 12);
+  }
+
+  /**
+   * 把音符写进循环缓冲。余音越过结尾时绕回开头，因此循环处没有停顿也没有断音。
+   * notes: { t 秒, m MIDI 音高, v 力度 }
+   */
+  function renderNotes(sampleRate, rng, seconds, voice, notes, level) {
+    var rand = createRng(rng);
+    var length = Math.round(seconds * sampleRate);
+    var out = { left: new Float32Array(length), right: new Float32Array(length), length: length };
+    var attackN = Math.round(voice.attack * sampleRate);
+
+    notes.forEach(function (note) {
+      var start = Math.max(0, Math.round((note.t + (rand() * 2 - 1) * 0.008) * sampleRate));
+      var velocity = note.v * (1 + (rand() * 2 - 1) * 0.05) * level;
+      var gains = panGains(clamp((note.m - 66) / 14, -1, 1) * 0.28);
+
+      voice.partials.forEach(function (p) {
+        // 正弦与指数衰减合成一个复数旋转，逐点只需几次乘法
+        var w = TWO_PI * midiToHz(note.m) * p[0] / sampleRate;
+        var decay = Math.pow(0.001, 1 / (p[2] * sampleRate));
+        var cr = Math.cos(w) * decay;
+        var ci = Math.sin(w) * decay;
+        var re = velocity * p[1];
+        var im = 0;
+        var n = Math.round(p[2] * 1.3 * sampleRate);
+        var idx = start % length;
+        for (var i = 0; i < n; i++) {
+          var a = i < attackN ? 0.5 - 0.5 * Math.cos(Math.PI * i / attackN) : 1;
+          out.left[idx] += im * a * gains.left;
+          out.right[idx] += im * a * gains.right;
+          var nextRe = re * cr - im * ci;
+          im = re * ci + im * cr;
+          re = nextRe;
+          if (++idx === length) idx = 0;
+        }
+      });
+    });
+    return out;
+  }
+
+  /** 把 [MIDI 音高或 0(休止), 拍数] 展开成带时间的音符；bass 为 [起始拍, 音高] */
+  function sequence(melody, beatSec, bass, barBeats) {
+    var notes = [];
+    var beat = 0;
+    melody.forEach(function (item) {
+      if (item[0]) {
+        var onBar = beat % barBeats === 0;
+        notes.push({ t: beat * beatSec, m: item[0], v: onBar ? 1 : 0.86 });
+      }
+      beat += item[1];
+    });
+    bass.forEach(function (item) {
+      notes.push({ t: item[0] * beatSec, m: item[1], v: 0.5 });
+    });
+    return { notes: notes, seconds: beat * beatSec };
+  }
+
+  /** 帕赫贝尔《卡农》和声进行，C 大调缓慢分解和弦（公有领域） */
+  function renderHarp(sampleRate, rng) {
+    var chords = [
+      [48, 55, 60, 64], [43, 55, 59, 62], [45, 52, 60, 64], [40, 52, 55, 59],
+      [41, 53, 57, 60], [36, 48, 52, 55], [41, 53, 57, 60], [43, 50, 55, 59]
+    ];
+    var top = [76, 74, 72, 71, 69, 67, 69, 71];
+    var step = 0.52;
+    var notes = [];
+    chords.forEach(function (c, i) {
+      var t = i * 8 * step;
+      var order = [c[0], c[1], c[2], c[3], top[i], c[3], c[2], c[1]];
+      order.forEach(function (m, k) {
+        notes.push({ t: t + k * step, m: m, v: k === 4 ? 0.95 : (k === 0 ? 0.8 : 0.58) });
+      });
+    });
+    return renderNotes(sampleRate, rng, 64 * step, VOICES.harp, notes, 0.225);
+  }
+
+  /** 法国童谣《月光下》Au clair de la lune，AABA（公有领域） */
+  function renderPiano(sampleRate, rng) {
+    var A = [[60, 1], [60, 1], [60, 1], [62, 1], [64, 2], [62, 2], [60, 1], [64, 1], [62, 1], [62, 1], [60, 4]];
+    var B = [[62, 1], [62, 1], [62, 1], [62, 1], [57, 2], [57, 2], [62, 1], [60, 1], [59, 1], [57, 1], [55, 4]];
+    var bassA = [[0, 48], [4, 48], [6, 43], [8, 48], [10, 43], [12, 48], [14, 52]];
+    var bassB = [[0, 50], [4, 45], [8, 50], [10, 47], [12, 43], [14, 47]];
+    var bass = [];
+    [bassA, bassA, bassB, bassA].forEach(function (part, i) {
+      part.forEach(function (n) { bass.push([n[0] + i * 16, n[1]]); });
+    });
+    // 旋律整体升一组半，落在手机扬声器更清楚的音区
+    var melody = A.concat(A, B, A).map(function (n) { return [n[0] + 12, n[1]]; });
+    var seq = sequence(melody, 0.72, bass, 4);
+    return renderNotes(sampleRate, rng, seq.seconds, VOICES.piano, seq.notes, 0.24);
+  }
+
+  /** 江苏民歌《茉莉花》，五声音阶（公有领域） */
+  function renderKalimba(sampleRate, rng) {
+    var first = [[64, 1], [64, 0.5], [67, 0.5], [69, 0.5], [72, 0.5], [72, 0.5], [69, 0.5], [67, 1], [67, 0.5], [69, 0.5], [67, 2]];
+    var melody = first.concat(first, [
+      [67, 1], [67, 1], [67, 1], [64, 0.5], [67, 0.5], [69, 1], [69, 1], [67, 2],
+      [64, 1], [62, 0.5], [64, 0.5], [67, 1], [64, 0.5], [62, 0.5], [60, 1], [60, 0.5], [62, 0.5], [60, 2],
+      [64, 0.5], [62, 0.5], [60, 0.5], [64, 0.5], [62, 1.5], [64, 0.5], [67, 1], [69, 0.5], [72, 0.5], [67, 2],
+      [62, 1], [64, 0.5], [67, 0.5], [62, 0.5], [64, 0.5], [60, 0.5], [57, 0.5], [55, 3], [0, 1]
+    ]).map(function (n) { return [n[0] ? n[0] + 5 : 0, n[1]]; });
+    var bass = [];
+    [53, 60, 53, 60, 53, 58, 53, 53, 53, 60, 55, 48].forEach(function (m, i) { bass.push([i * 4, m]); });
+    var seq = sequence(melody, 0.86, bass, 4);
+    return renderNotes(sampleRate, rng, seq.seconds, VOICES.kalimba, seq.notes, 0.24);
+  }
+
+  /** 舒伯特《摇篮曲》D.498 开头乐句的床铃版，第二遍换到低八度（公有领域） */
+  function renderMobile(sampleRate, rng) {
+    var phrase = [
+      [76, 1], [79, 1], [74, 0.75], [76, 0.25], [77, 1],
+      [76, 0.5], [76, 0.5], [74, 0.5], [72, 0.5], [71, 0.5], [72, 0.5], [74, 0.5], [67, 0.5],
+      [76, 1], [79, 1], [74, 0.75], [76, 0.25], [77, 1],
+      [76, 0.5], [76, 0.5], [74, 0.75], [76, 0.25], [72, 2]
+    ];
+    var low = phrase.map(function (n) { return [n[0] - 12, n[1]]; });
+    var bass = [];
+    [48, 43, 48, 43, 48, 43, 48, 43].forEach(function (m, i) {
+      bass.push([i * 4, i === 3 || i === 7 ? 48 : m], [i * 4 + 2, 55]);
+    });
+    var seq = sequence(phrase.concat(low), 1.12, bass, 4);
+    return renderNotes(sampleRate, rng, seq.seconds, VOICES.chime, seq.notes, 0.22);
+  }
+
+  /* ======================== 轻声哼唱 ======================== */
+
+  /** 闭口哼唱音色的《Hush, Little Baby》：连音、缓起缓收、极浅颤音（传统民谣改编） */
+  function renderHum(sampleRate, rng) {
+    var rand = createRng(rng);
+    var verse = [
+      [55, 1], [64, 0.5], [64, 0.5], [64, 1], [65, 1], [64, 1], [62, 0.5], [62, 0.5], [62, 2],
+      [55, 0.5], [55, 0.5], [62, 0.5], [62, 0.5], [62, 1], [64, 0.5], [64, 0.5], [62, 1], [60, 1], [60, 2]
+    ];
+    var melody = verse.concat(verse);
+    var beatSec = 0.84;
+    var length = Math.round(32 * beatSec * sampleRate);
+    var out = { left: new Float32Array(length), right: new Float32Array(length), length: length };
+    var beat = 0;
+    melody.forEach(function (item) {
+      var hz = midiToHz(item[0] + 5);
+      var hold = item[1] * beatSec;
+      var attack = 0.13;
+      var release = 0.24;
+      var n = Math.round((hold + release) * sampleRate);
+      var idx = Math.round(beat * beatSec * sampleRate) % length;
+      var level = 0.2 * (0.92 + rand() * 0.12);
+      var phase = 0;
+      for (var i = 0; i < n; i++) {
+        var t = i / sampleRate;
+        // 颤音等音站稳后才慢慢出现，听感接近真人气息
+        var depth = 0.0045 * clamp((t - 0.35) / 0.5, 0, 1);
+        phase += TWO_PI * hz * (1 + depth * Math.sin(TWO_PI * 4.6 * t)) / sampleRate;
+        var a = t < attack ? t / attack : (t > hold ? 1 - (t - hold) / release : 1);
+        a = a * a * (3 - 2 * a);
+        var v = level * a * (Math.sin(phase) + 0.30 * Math.sin(2 * phase) + 0.10 * Math.sin(3 * phase));
+        out.left[idx] += v * 0.74;
+        out.right[idx] += v * 0.68;
+        if (++idx === length) idx = 0;
+      }
+      beat += item[1];
+    });
+    return out;
+  }
+
+  /* ======================== 夏夜虫鸣 ======================== */
+
+  /** 三只远近不同的蟋蟀，音高压到 2kHz 左右并缓起缓收，避免尖锐刺耳 */
+  function renderCrickets(sampleRate, rng) {
+    var rand = createRng(rng);
+    var seconds = 24;
+    var length = Math.round(seconds * sampleRate);
+    var out = { left: new Float32Array(length), right: new Float32Array(length), length: length };
+    [[2050, 1.5, -0.5, 0.26], [2230, 2.0, 0.55, 0.16], [1880, 2.4, 0.1, 0.11]].forEach(function (c) {
+      var gains = panGains(c[2]);
+      for (var t = rand() * 0.6; t < seconds - 0.3; t += c[1] * (0.85 + rand() * 0.3)) {
+        var level = c[3] * (0.75 + rand() * 0.25);
+        // 一次鸣叫由三到四个短促的颤音组成
+        var pulses = rand() < 0.5 ? 3 : 4;
+        for (var p = 0; p < pulses; p++) {
+          var n = Math.round(0.052 * sampleRate);
+          var start = Math.round((t + p * 0.07) * sampleRate);
+          for (var i = 0; i < n; i++) {
+            var env = Math.sin(Math.PI * i / n);
+            var v = level * env * env * Math.sin(TWO_PI * c[0] * i / sampleRate);
+            var idx = (start + i) % length;
+            out.left[idx] += v * gains.left;
+            out.right[idx] += v * gains.right;
+          }
+        }
+      }
+    });
+    return out;
+  }
+
+  /* ======================== 暖音长垫 ======================== */
+
+  /**
+   * 纯五度叠置的绵长和音，没有旋律也没有噪声。
+   * 所有频率与起伏都取整到循环长度的整数周期，循环处天然连续。
+   */
+  function renderWarmPad(sampleRate) {
+    var seconds = 24;
+    var length = Math.round(seconds * sampleRate);
+    var out = { left: new Float32Array(length), right: new Float32Array(length), length: length };
+    // [频率, 幅度, 24 秒内起伏次数]
+    var tones = [
+      [130.81, 1, 1], [196.00, 0.8, 2], [261.63, 0.6, 3], [293.66, 0.3, 2], [392.00, 0.26, 3], [523.25, 0.1, 4]
+    ];
+    tones.forEach(function (tone, k) {
+      ['left', 'right'].forEach(function (side, s) {
+        var ch = out[side];
+        // 左右声道相差极小频率，形成缓慢的宽度感
+        var cycles = Math.round(tone[0] * seconds) + (s ? 1 : -1);
+        var w = TWO_PI * cycles / length;
+        var lfo = TWO_PI * tone[2] / length;
+        var phase = k * 1.7 + s * 0.9;
+        for (var i = 0; i < length; i++) {
+          ch[i] += 0.11 * tone[1] * Math.sin(w * i + phase) * (0.72 + 0.28 * Math.sin(lfo * i + k * 2.1));
+        }
+      });
+    });
+    return out;
+  }
+
   return {
+    renderHum: renderHum,
+    renderMobile: renderMobile,
+    renderCrickets: renderCrickets,
+    renderHarp: renderHarp,
+    renderPiano: renderPiano,
+    renderKalimba: renderKalimba,
+    renderWarmPad: renderWarmPad,
     renderHeartbeat: renderHeartbeat,
     renderShushEnvelope: renderShushEnvelope,
     renderMusicbox: renderMusicbox,

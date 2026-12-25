@@ -962,6 +962,31 @@ summary:focus-visible {
 .sound-pad[data-track-card="ocean"]    { --pad-accent: #5bafa8; }
 .sound-pad[data-track-card="musicbox"] { --pad-accent: #a892de; }
 .sound-pad[data-track-card="lullaby"]  { --pad-accent: #8cb282; }
+.sound-pad[data-track-card="warmpad"]  { --pad-accent: #d9a24c; }
+.sound-pad[data-track-card="harp"]     { --pad-accent: #cfa05a; }
+.sound-pad[data-track-card="piano"]    { --pad-accent: #7f9fd6; }
+.sound-pad[data-track-card="kalimba"]  { --pad-accent: #d98f7a; }
+.sound-pad[data-track-card="hum"]      { --pad-accent: #d98aa0; }
+.sound-pad[data-track-card="mobile"]   { --pad-accent: #a892de; }
+.sound-pad[data-track-card="crickets"] { --pad-accent: #82ad74; }
+
+.pad-group {
+  grid-column: 1 / -1;
+  margin: 4px 2px 0;
+  font-size: var(--text-sm);
+  font-weight: 650;
+  color: var(--ink-secondary);
+}
+
+.pad-group span {
+  margin-left: 6px;
+  font-weight: 400;
+  color: var(--ink-muted);
+}
+
+.is-collapsed .pad-group {
+  display: none;
+}
 
 .sound-pad.enabled {
   background-color: var(--surface-2);

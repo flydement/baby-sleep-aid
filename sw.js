@@ -1,6 +1,6 @@
 'use strict';
 
-const CACHE_NAME = 'xiaomian-v15';
+const CACHE_NAME = 'xiaomian-v16';
 // 网络迟迟没有响应时，多久后改用缓存
 const NETWORK_TIMEOUT_MS = 2500;
 const PRECACHE_ASSETS = [

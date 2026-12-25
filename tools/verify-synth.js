@@ -200,6 +200,34 @@ console.log('\n=== 4. 摇篮曲 (renderLullaby) ===');
   writeWav(path.join(OUT_DIR, 'lullaby-phrase.wav'), [lu.left, lu.right]);
 }
 
+console.log('\n=== 5. 旋律与长垫（循环余音绕回） ===');
+{
+  // [渲染函数, 文件名, 最短秒数, 最长秒数, 首音频率]
+  const list = [
+    ['renderHum', 'hum-loop', 26, 28, 261.63],
+    ['renderMobile', 'mobile-loop', 35, 37, 659.26],
+    ['renderCrickets', 'crickets-loop', 23, 25, null],
+    ['renderHarp', 'harp-loop', 30, 36, 130.81],
+    ['renderPiano', 'piano-loop', 44, 48, 523.25],
+    ['renderKalimba', 'kalimba-loop', 38, 43, 440],
+    ['renderWarmPad', 'warmpad-loop', 23, 25, 130.81]
+  ];
+  for (const [fn, file, minSec, maxSec, freq] of list) {
+    const r = synth[fn](SR, synth.seededRandom(1234));
+    const dur = r.length / SR;
+    const pk = Math.max(peakOf(r.left), peakOf(r.right));
+    console.log(`  ${fn}  时长 ${dur.toFixed(2)}s  峰值 ${pk.toFixed(3)}  RMS ${rmsOf(r.left).toFixed(4)}`);
+    check('时长合理', dur > minSec && dur < maxSec, dur.toFixed(2) + 's');
+    check('峰值 0.18-0.5', pk > 0.18 && pk < 0.5, pk.toFixed(3));
+    // 循环点的跳变不得超过曲中正常的相邻采样差
+    check('循环接缝无爆音', seamOf(r.left) <= maxJump(r.left) && seamOf(r.left) < 0.02, seamOf(r.left).toFixed(5));
+    const from = Math.floor(0.05 * SR);
+    const len = Math.floor(0.4 * SR);
+    if (freq) check('首音音高正确', goertzel(r.left, from, len, freq, SR) > 3 * goertzel(r.left, from, len, freq * 1.0595, SR));
+    writeWav(path.join(OUT_DIR, file + '.wav'), [r.left, r.right]);
+  }
+}
+
 console.log('\n=== 汇总 ===');
 console.log(failures === 0 ? '  全部通过 ✅' : `  ${failures} 项未通过 ❌`);
 process.exit(failures === 0 ? 0 : 1);

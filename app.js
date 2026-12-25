@@ -20,6 +20,15 @@
     lullaby: '<svg class="pad-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M8 6v7"/><path d="M12 6v7"/><path d="M16 6v7"/></svg>'
   };
 
+  const strokeIcon = d => `<svg class="pad-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
+  TRACK_ICONS.warmpad = strokeIcon('M4 15a8 8 0 0 1 16 0M8 15a4 4 0 0 1 8 0M3 19h18');
+  TRACK_ICONS.crickets = strokeIcon('M4 20c2-6 3-9 3-14M10 20c0-5 1-8 3-11M16 20c0-4 1-6 4-8M3 20h18');
+  TRACK_ICONS.hum = strokeIcon('M12 20s-7-4.4-7-9.4A3.9 3.9 0 0 1 12 8a3.9 3.9 0 0 1 7 2.6c0 5-7 9.4-7 9.4z');
+  TRACK_ICONS.mobile = strokeIcon('M12 3v3M4 9c2-4 14-4 16 0M4 9v5M12 6v10M20 9v5M3 16h2M11 18h2M19 16h2');
+  TRACK_ICONS.harp = strokeIcon('M6 20V5c5-3 8 3 13 0-1 7-6 12-13 15zM9.5 5.5v12M13 6.8v8M16 6.6v4.6');
+  TRACK_ICONS.piano = strokeIcon('M4 6h16v12H4zM9.3 6v7M14.7 6v7M9.3 13v5M14.7 13v5');
+  TRACK_ICONS.kalimba = strokeIcon('M6 9h12v9a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2zM9 14V6M12 14V4M15 14V6');
+
   /* ======================== Content Module Resolution ======================== */
   const contentModule = window.XiaomianContent || {};
   const AGE_PRESETS = Array.isArray(contentModule.AGE_PRESETS) ? contentModule.AGE_PRESETS : [];
@@ -831,12 +840,18 @@
 
   function renderTracks() {
     const hadFocus = tracksGrid.contains(document.activeElement);
-    replaceHtmlKeepingFocus(tracksGrid, TRACKS.map(t => {
+    replaceHtmlKeepingFocus(tracksGrid, TRACKS.map((t, i) => {
+      const isMelody = t.group === 'melody';
+      const startsGroup = i === 0 || isMelody !== (TRACKS[i - 1].group === 'melody');
+      const heading = startsGroup
+        ? `<h3 class="pad-group">${isMelody ? '旋律 <span>同时播一首</span>' : '环境声 <span>可叠加</span>'}</h3>`
+        : '';
       const st = state.tracks[t.id];
       const pct = Math.round(st.volume * 100);
       const iconSvg = TRACK_ICONS[t.id] || TRACK_ICONS.pink;
       const ariaText = t.name + '，' + (st.enabled ? '已开启' : '已关闭') + '，音量 ' + pct + '%';
       return `
+        ${heading}
         <div class="sound-pad ${st.enabled ? 'enabled' : ''}" data-track-card="${escapeHtml(t.id)}">
           <div class="pad-fill" data-pad-fill="${escapeHtml(t.id)}" style="width:${pct}%"></div>
           <button
@@ -878,7 +893,7 @@
     tracksGrid.classList.toggle('is-collapsed', collapsed);
     if (toggleTracksBtn) {
       toggleTracksBtn.hidden = !hasHidden;
-      toggleTracksBtn.textContent = state.tracksShowAll ? '收起未启用的声音' : `展开其余 ${TRACKS.length - enabledCount} 种声音`;
+      toggleTracksBtn.textContent = state.tracksShowAll ? '收起未启用的声音' : `展开其余 ${TRACKS.length - enabledCount} 种声音 · 含 ${TRACKS.filter(t => t.group === 'melody' && !state.tracks[t.id].enabled).length} 首旋律`;
       toggleTracksBtn.setAttribute('aria-expanded', String(state.tracksShowAll));
       // 刚关掉的声景会随折叠隐藏，焦点改放到「展开」按钮上
       const focused = document.activeElement;
@@ -1167,6 +1182,31 @@
   });
 
   /* ======================== Core Audio & Preset Logic ======================== */
+  /** 旋律同时只播一首：开启一首时关掉其他，返回被关掉的音轨 id */
+  function muteOtherMelodies(id) {
+    const track = TRACKS.find(t => t.id === id);
+    if (!track || track.group !== 'melody') return [];
+    const others = TRACKS.filter(t => t.group === 'melody' && t.id !== id && state.tracks[t.id].enabled).map(t => t.id);
+    others.forEach(other => {
+      state.tracks[other].enabled = false;
+      if (state.isPlaying) audio.stopTrack(other);
+    });
+    return others;
+  }
+
+  /** 只改一张卡的开关外观，不重绘：拖动推子时重绘会打断手势 */
+  function paintPadState(id, enabled) {
+    const pad = tracksGrid.querySelector(`[data-track-card="${id}"]`);
+    if (!pad) return;
+    const track = TRACKS.find(t => t.id === id);
+    pad.classList.toggle('enabled', enabled);
+    pad.querySelector('.pad-slider').classList.toggle('is-off', !enabled);
+    pad.querySelector('.pad-state').textContent = enabled ? '开' : '关';
+    const toggle = pad.querySelector('.pad-toggle');
+    toggle.setAttribute('aria-pressed', String(enabled));
+    toggle.setAttribute('aria-label', `${track.name}，${enabled ? '已开启' : '已关闭'}，音量 ${Math.round(state.tracks[id].volume * 100)}%`);
+  }
+
   function syncRunningAudioTracks() {
     if (!state.isPlaying) return;
     TRACKS.forEach(t => {
@@ -2470,6 +2510,7 @@
       return;
     }
     tr.enabled = !tr.enabled;
+    if (tr.enabled) muteOtherMelodies(id);
     clearActiveScene();
 
     if (state.isPlaying) {
@@ -2511,17 +2552,8 @@
 
     if (!tr.enabled) {
       tr.enabled = true;
-      slider.classList.remove('is-off');
-      const pad = tracksGrid.querySelector(`[data-track-card="${id}"]`);
-      const toggle = tracksGrid.querySelector(`.pad-toggle[data-toggle-track="${id}"]`);
-      const stateLabel = tracksGrid.querySelector(`[data-state-label="${id}"]`);
-      if (pad) pad.classList.add('enabled');
-      if (toggle) {
-        toggle.setAttribute('aria-pressed', 'true');
-        const track = TRACKS.find(t => t.id === id);
-        if (track) toggle.setAttribute('aria-label', track.name + '，已开启，音量 ' + pct + '%');
-      }
-      if (stateLabel) stateLabel.textContent = '开';
+      muteOtherMelodies(id).forEach(other => paintPadState(other, false));
+      paintPadState(id, true);
       renderNowPlayingSummary();
       if (state.isPlaying) audio.startTrack(id, vol);
       renderPlayState();

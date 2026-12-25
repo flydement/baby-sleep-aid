@@ -8,9 +8,29 @@
     'shush',
     'rain',
     'ocean',
+    'warmpad',
+    'crickets',
     'musicbox',
-    'lullaby'
+    'lullaby',
+    'harp',
+    'piano',
+    'kalimba',
+    'hum',
+    'mobile'
   ];
+
+  // 整段离线渲染后循环的立体声音轨
+  const PRERENDERED = {
+    musicbox: { render: 'renderMusicbox', scale: 0.46, ambience: true },
+    lullaby: { render: 'renderLullaby', scale: 0.50, ambience: true },
+    harp: { render: 'renderHarp', scale: 0.50, ambience: true },
+    piano: { render: 'renderPiano', scale: 0.50, ambience: true },
+    kalimba: { render: 'renderKalimba', scale: 0.50, ambience: true },
+    hum: { render: 'renderHum', scale: 0.46, ambience: true },
+    mobile: { render: 'renderMobile', scale: 0.50, ambience: true },
+    crickets: { render: 'renderCrickets', scale: 0.40, ambience: false },
+    warmpad: { render: 'renderWarmPad', scale: 0.40, ambience: false }
+  };
 
   const MASTER_HEADROOM = 0.68;
   const WARMTH_CUTOFF_STANDARD = 16000;
@@ -561,13 +581,8 @@
           const data = synth.renderShushEnvelope(sr);
           buf = this.ctx.createBuffer(1, data.length, sr);
           buf.getChannelData(0).set(data);
-        } else if (name === 'musicbox') {
-          const p = synth.renderMusicbox(sr);
-          buf = this.ctx.createBuffer(2, p.length, sr);
-          buf.getChannelData(0).set(p.left);
-          buf.getChannelData(1).set(p.right);
-        } else if (name === 'lullaby') {
-          const p = synth.renderLullaby(sr);
+        } else if (PRERENDERED[name]) {
+          const p = synth[PRERENDERED[name].render](sr);
           buf = this.ctx.createBuffer(2, p.length, sr);
           buf.getChannelData(0).set(p.left);
           buf.getChannelData(1).set(p.right);
@@ -1110,35 +1125,16 @@
             } catch (e) {}
           });
         }
-      } else if (id === 'musicbox') {
-        scale = 0.46;
-        if (this.ambienceSend) {
+      } else if (PRERENDERED[id]) {
+        const def = PRERENDERED[id];
+        scale = def.scale;
+        if (def.ambience && this.ambienceSend) {
           trackGain.connect(this.ambienceSend);
         }
 
-        // 慢速八音盒：整段乐句离线渲染成循环缓冲，页面挂起也不断奏
+        // 整段离线渲染成循环缓冲：页面挂起也不断奏
         const src = this.ctx.createBufferSource();
-        src.buffer = this._getSynthBuffer('musicbox');
-        if (src.buffer) {
-          src.loop = true;
-          src.connect(trackGain);
-          src.start();
-          loopSources.push(src);
-          cleanup.push(() => {
-            try {
-              src.stop();
-            } catch (e) {}
-          });
-        }
-      } else if (id === 'lullaby') {
-        scale = 0.50;
-        if (this.ambienceSend) {
-          trackGain.connect(this.ambienceSend);
-        }
-
-        // 柔音勃拉姆斯摇篮曲：整段乐句离线渲染成循环缓冲
-        const src = this.ctx.createBufferSource();
-        src.buffer = this._getSynthBuffer('lullaby');
+        src.buffer = this._getSynthBuffer(id);
         if (src.buffer) {
           src.loop = true;
           src.connect(trackGain);
