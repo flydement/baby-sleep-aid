@@ -261,14 +261,14 @@
             <span class="sec-meta">保存在本机</span>
           </div>
           <div class="save-bar">
-            <input type="text" id="presetNameInput" class="line-input" maxlength="24" placeholder="记录当前混音组合，如午睡细雨" />
+            <input type="text" id="presetNameInput" aria-label="收藏名称" class="line-input" maxlength="24" placeholder="记录当前混音组合，如午睡细雨" />
             <button type="button" class="save-action-btn" id="savePresetBtn">收藏</button>
           </div>
           <div class="saved-ledger" id="savedPresetsRow"></div>
           <div class="saved-tools">
             <button type="button" class="inline-btn" id="exportPresetsBtn">导出收藏</button>
             <button type="button" class="inline-btn" id="importPresetsBtn">导入收藏</button>
-            <input type="file" id="importPresetsInput" accept="application/json,.json" hidden />
+            <input type="file" id="importPresetsInput" aria-label="导入收藏 JSON 文件" accept="application/json,.json" hidden />
           </div>
         </section>
       </div>

@@ -14,7 +14,7 @@
 - `synth.js`：暴露 `window.XiaomianSynth`，纯 JavaScript 实现的离线预渲染合成器。把子宫心跳、轻柔嘘声、全部旋律与长垫离线渲染成可循环的采样缓冲，使这几轨声景彻底脱离 JS 定时器。该模块不依赖 Web Audio，可在 Node 中直接复算校验。
 - `audio.js`：暴露 `window.XiaomianAudio`，封装实时双声道 Web Audio 合成引擎（`BabyAudioEngine`）、1.2 秒防惊跳缓启、主通道夜深柔音低通滤波、安抚加强平滑增益、音频时钟会话时间轴与多频段能量分析。
 - `app.js`：状态管理、整卡盲操混音推子、场景联动、3 分钟安抚加强调度、睡眠记录与阶梯减量、睡眠锦囊抽屉、暗房夜灯防误触锁屏、移动端常驻播放条、Retina 节能雾汐画布与本机偏好持久化。
-- `sw.js`：离线缓存 Service Worker（`xiaomian-v16`），预缓存全部核心资源与图标并支持无网重新打开。
+- `sw.js`：离线缓存 Service Worker（`xiaomian-v17`），预缓存全部核心资源与图标并支持无网重新打开。
 - `manifest.webmanifest`：标准 PWA 应用清单，含 192 / 512 PNG 图标与独立 maskable 图标，支持添加到手机主屏幕以独立全屏模式运行。
 - `icons/`：192 / 512 常规图标、maskable 图标与 180px iOS apple-touch-icon。
 - `tools/verify-synth.js`：离线校验脚本，对预渲染结果做幅度、循环接缝、音高与频谱检查，并导出 WAV 供人工试听。
